@@ -1232,6 +1232,14 @@ async function initStaffNotifications(){
     const snap = await db.collection("timetable")
       .where("staffUsername","==",currentUser.username)
       .where("dayOfWeek","==",dow).get();
+    // Tell the Android app who is logged in, so it can check for new
+    // leave notifications even when the app is closed (every 15 min).
+    try{
+      if(window.AndroidBridge && AndroidBridge.setNotificationUser){
+        const key = (typeof firebaseConfig !== "undefined" && firebaseConfig.apiKey) ? firebaseConfig.apiKey : "";
+        AndroidBridge.setNotificationUser(currentUser.username, key);
+      }
+    }catch(e){ /* ignore — in-app notifications still work */ }
     snap.docs.forEach(d=>{
       const entry = { id: d.id, ...d.data() };
       const [h,m] = entry.startTime.split(":").map(Number);
@@ -1240,6 +1248,16 @@ async function initStaffNotifications(){
       const delay = fireAt.getTime() - Date.now();
       if(delay > 0 && delay < 24*60*60*1000){
         scheduledTimers.push(setTimeout(()=>fireClassNotification(entry), delay));
+        // Also schedule a real Android alarm, so the notification fires
+        // even if the app is closed. Key includes the date, so tomorrow's
+        // login replaces today's alarm instead of duplicating it.
+        try{
+          if(window.AndroidBridge && AndroidBridge.scheduleClassNotification){
+            const msg = `${entry.subject} - ${entry.period} - ${entry.year} ${entry.department}${entry.section ? " "+entry.section : ""} ku pogunga!`;
+            AndroidBridge.scheduleClassNotification(fireAt.getTime(), "Go to Class 📚", msg,
+              entry.id + "_" + getAttendanceDateStr());
+          }
+        }catch(e){ /* ignore — in-app timer above still works */ }
       }
     });
   }catch(err){ console.error("Notification schedule error:", err); }
