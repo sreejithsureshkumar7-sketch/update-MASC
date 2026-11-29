@@ -1,0 +1,207 @@
+# Madha Attendance App
+
+A web app (Progressive Web App) for a college to manage student details,
+take subject-wise attendance, view reports, notify parents, manage
+timetables, and handle staff leave requests. Data is stored in Firebase
+Firestore and Firebase Storage.
+
+## What this app does
+
+- Keeps a list of students with name, roll number, register number,
+  department, year, section, gender, phone, parent phone, email, address
+  and photo.
+- Takes attendance per subject, department, year and period (Period 1–5).
+- Shows daily, weekly and monthly attendance on a dashboard with charts.
+- Generates reports with present / absent counts and percentages, and
+  lets you download them as CSV or print / save as PDF.
+- Notifies parents by SMS or WhatsApp when a student is absent.
+- Manages a weekly timetable, including uploading a timetable PDF.
+- Handles staff leave requests with a substitute teacher for every class,
+  and Accept / Reject decisions by HOD / Admin.
+- Sends class reminders to staff 5 minutes before a class starts.
+- Moves III Year students to "Passed Out" (Alumni) automatically every
+  year on 1 June.
+
+## Who can use it
+
+Login with a role, username and password.
+
+| Role | Can do |
+| --- | --- |
+| Admin | Everything: dashboard, students, attendance, reports, notifications, timetable, alumni, subjects, leave, Firebase check, manage users |
+| HOD | Dashboard, students, attendance, reports, notifications, timetable, alumni, subjects, leave, Firebase check. Can edit students and decide leave requests |
+| Staff | Attendance, timetable and leave only. Gets class notifications |
+| CR | Students list only |
+
+Staff, CR and HOD logins are created by an Admin in **Manage Users**.
+Staff / CR / HOD logins are remembered on the same device after the first
+successful login, so the fields auto-fill next time. Admin must type the
+username and password every time.
+
+## How to take attendance
+
+1. Log in as Staff, Admin or HOD.
+2. Open **Attendance**.
+3. Pick the date, semester, subject, department and year.
+4. Tick Period 1–5. A period that is already marked for that date,
+   department, year and subject is locked and shown as "✅ Marked", so it
+   cannot be marked twice.
+5. Tap **Load Students**.
+6. For every student, tap **✅ Present** (green) or **❌ Absent** (red).
+   Present is selected by default.
+7. Tap **Save Attendance**.
+
+Notes:
+
+- One attendance record is one period, which counts as one hour.
+- The attendance day resets at **6:00 AM**, not midnight, so late-night
+  entries do not fall on the wrong day.
+- Each student record stores who marked it (`markedBy`) and when.
+
+## Reports
+
+Open **Reports**, filter by department, year, subject and period, then:
+
+- **Download Excel CSV** — saves `attendance-report.csv`.
+- **Print / Save PDF** — uses the browser / system print dialog.
+
+The dashboard also shows total students, today's present / absent hours,
+today's percentage, weekly / monthly charts, boys / girls charts and a
+per-department chart.
+
+## Students and parents
+
+- **Students**: add a student with photo, search by name or roll number,
+  filter by department and year. Admin / HOD can edit a student.
+- **Parent SMS & WhatsApp**: in the students list, tap **SMS** to open an
+  SMS to the parent's phone, or **WhatsApp** to open WhatsApp for that
+  parent. The message includes the student's name.
+- **Passed Out (Alumni)**: III Year students are moved here automatically
+  on 1 June each year. Admin / HOD can also run the promotion manually
+  from **Firebase Check**.
+
+## Timetable and class notifications
+
+- Add a timetable entry by day, period, department, year, section and
+  subject, or upload a timetable PDF (exported as PDF from Excel / Word —
+  scanned photos do not work). The app detects the periods from the PDF
+  and asks you to confirm before saving.
+- Staff get a **"Go to Class"** notification **5 minutes before** a class
+  starts, with the subject, period, department and year. Tapping it in
+  the app opens the Attendance page with that class already filled in.
+
+## Leave requests
+
+1. Open **Leave**, pick a date and write a reason.
+2. If you have classes that day, pick a substitute staff member for
+   every period. You can also type another person's name under "Others".
+3. Tick **Exam Day** if it is an exam day — then no substitute is needed.
+4. Tap **Submit Leave Request**. The request starts as **Pending**.
+5. HOD / Admin see all staff leave requests and tap **✅ Accept** or
+   **❌ Reject**. The staff member who applied is notified of the decision.
+6. **My Leave Requests** shows your own requests with their status:
+   Pending, Accepted or Rejected.
+
+## Notifications
+
+Open **Notifications** to see your notifications, and tap
+**Mark All as Read** to clear them.
+
+| Notification | Who gets it | When |
+| --- | --- | --- |
+| Go to Class | The staff member | 5 minutes before the class |
+| New leave request | HOD / Admin | When a staff member applies for leave |
+| Substitute class | The substitute staff member | When they are picked to cover a class |
+| Leave Accepted / Rejected | The staff member who applied | When HOD / Admin decides |
+
+In the Android app, class notifications are scheduled on the phone, so
+they arrive even if the app is closed. Leave notifications are checked
+every 15 minutes in the background, so they can arrive up to 15 minutes
+late. For that to work, log in at least once, allow notifications, and
+keep the app's battery setting on Unrestricted.
+
+## Subjects and settings
+
+- **Subjects**: Admin / HOD add subjects by department, year and
+  semester (Odd / Even). Special periods such as PT or Library can be
+  marked as a special period. Only subjects added here appear in the
+  Attendance subject list.
+- **Firebase Check**: set the current semester (Odd / Even), run the
+  academic-year promotion manually, and refresh / check the data stored
+  in Firebase.
+
+## How to run it (web / PWA)
+
+This is a plain HTML / CSS / JavaScript app with no build step.
+
+1. Serve the folder with any static web server, or open `index.html`
+   in a browser. Internet is required: the app loads Chart.js, Firebase
+   and PDF.js from CDNs, and all data lives in Firebase.
+2. The app is a PWA: on a phone browser, use **Install App** on the
+   login page to install it on the home screen. It works offline for the
+   app shell, but attendance and Firebase features need internet.
+
+## Android app (APK)
+
+The Android app is a WebView wrapper around this same web app.
+
+- Package: `com.madha.attendance`
+- Latest version: **1.2** (versionCode 3)
+- Minimum Android: 10 (API 29), target Android 14 (API 34)
+
+Install the APK on an Android phone, allow installation from unknown
+sources when asked, allow notifications, and log in with the same
+username and password as on the web. The APK is signed with a
+self-signed key — keep that signing key safe, because Android only
+accepts updates signed with the same key.
+
+In the APK, CSV downloads save to the Downloads folder, Print opens the
+system print dialog, and SMS / WhatsApp links open outside the app.
+
+## Tech and data
+
+- Frontend: HTML, CSS, JavaScript (no framework, no build step)
+- Charts: Chart.js, PDF reading: PDF.js
+- Backend: Firebase Firestore and Firebase Storage
+- PWA: `manifest.json` + `service-worker.js`
+
+Firestore collections used:
+
+| Collection | What it holds |
+| --- | --- |
+| `students` | Student details and photo URLs |
+| `attendance` | One document per student per period |
+| `timetable` | Weekly timetable entries per staff member |
+| `subjects` | Subject master list |
+| `users` | Staff / CR / HOD logins |
+| `leaveRequests` | Leave requests, substitutes, status and decision |
+| `notifications` | Notifications addressed to one user |
+| `notification_log` | Log of class notifications that were sent |
+
+Firebase settings live in `firebase.js`. Keep your Firebase project
+rules and logins private, and do not share staff or admin passwords.
+
+## Project files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | All pages: login, dashboard, students, attendance, reports, notifications, timetable, alumni, subjects, leave, users, settings |
+| `app.js` | All app logic: login, attendance, reports, leave, timetable, notifications |
+| `firebase.js` | Firebase configuration and Firestore / Storage setup |
+| `style.css` | Styling, including Present / Absent buttons and status badges |
+| `manifest.json` | PWA name, icons, colours and screenshots |
+| `service-worker.js` | Offline caching for the app shell |
+| `offline.html` | Page shown when there is no internet |
+| `icon-192.png`, `icon-512.png` | App icons |
+| `screenshot-mobile.png`, `screenshot-wide.png` | PWA screenshots |
+
+## Version history
+
+- **v1.0** — Android APK: WebView wrapper for the web app, with CSV
+  download, print and SMS / WhatsApp support.
+- **v1.1** — Present / Absent tap buttons instead of a dropdown; leave
+  requests with Pending / Accepted / Rejected status and Accept / Reject
+  for HOD / Admin; Notifications inbox.
+- **v1.2** — Notifications work even when the app is closed: class
+  alarms are scheduled on the phone, and leave notifications are
+  checked every 15 minutes in the background.
