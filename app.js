@@ -201,6 +201,7 @@ function showPage(page){
   if(page==="alumni") loadAlumni();
   if(page==="subjects") loadSubjects();
   if(page==="leave") initLeavePage();
+  if(page==="notifications") loadNotifications();
 }
 
 async function saveStudent(){
@@ -370,17 +371,27 @@ async function loadAttendanceStudents(){
   if(periods.length===0){ alert("Select at least one Period (1 to 5) — already-marked periods are locked, oru puthu period select pannunga"); return; }
   if(list.length===0){ $("attendanceList").innerHTML = "<p>No students found.</p>"; return; }
   $("attendanceList").innerHTML = list.map(s=>`
-    <div class="row-card"><span><b>${s.name}</b> (${s.roll})</span>
-    <select data-id="${s.id}" data-name="${s.name}" data-roll="${s.roll}">
-      <option value="Present">Present</option><option value="Absent">Absent</option>
-    </select></div>`).join("");
+    <div class="row-card att-row" data-id="${s.id}" data-name="${s.name}" data-roll="${s.roll}" data-status="Present"><span><b>${s.name}</b> (${s.roll})</span>
+    <span class="att-btns">
+      <button type="button" class="att-btn att-present selected" onclick="setAttendanceStatus(this,'Present')">✅ Present</button>
+      <button type="button" class="att-btn att-absent" onclick="setAttendanceStatus(this,'Absent')">❌ Absent</button>
+    </span></div>`).join("");
+}
+
+// Tap a Present / Absent button: mark that student and highlight the tapped button.
+function setAttendanceStatus(btn, status){
+  const row = btn.closest(".att-row");
+  if(!row) return;
+  row.dataset.status = status;
+  row.querySelectorAll(".att-btn").forEach(b=>b.classList.remove("selected"));
+  btn.classList.add("selected");
 }
 
 async function saveAttendance(){
   try{
     const date = $("aDate").value, subject = $("aSubject").value.trim(), department = $("aDept").value, year = $("aYear").value;
     let periods = getSelectedPeriods();
-    const rows = [...document.querySelectorAll("#attendanceList select")];
+    const rows = [...document.querySelectorAll("#attendanceList .att-row")];
     if(!date || !subject || !department || !year || rows.length===0){ alert("Load students first"); return; }
     if(periods.length===0){ alert("Select at least one Period (1 to 5)"); return; }
 
@@ -399,7 +410,7 @@ async function saveAttendance(){
     for(const r of rows){
       for(const period of periods){
         await db.collection("attendance").add({
-          studentId:r.dataset.id, name:r.dataset.name, roll:r.dataset.roll, status:r.value,
+          studentId:r.dataset.id, name:r.dataset.name, roll:r.dataset.roll, status:r.dataset.status || "Present",
           date, subject, department, year, period, markedBy: currentUser ? currentUser.username : "admin",
           createdAt:new Date().toISOString(), week:getWeekKey(new Date(date)),
           month:new Date(date).toLocaleString("en-US",{month:"short",year:"numeric"})
@@ -795,11 +806,31 @@ async function submitLeaveRequest(){
       }
     }
 
-    await db.collection("leaveRequests").add({
+    const leaveRef = await db.collection("leaveRequests").add({
       staffUsername: currentUser.username, date, reason, isExamDay, coverage,
+      status: "Pending", decidedBy: "", decidedAt: "",
       createdAt: new Date().toISOString()
     });
-    toast("Leave request saved ✅" + (coverage.length ? " (substitutes notified)" : ""));
+    // Notify HOD/Admin + substitute staff, so they see it in Notifications.
+    try{
+      const approversSnap = await db.collection("users").where("role","in",["admin","hod"]).get();
+      const approvers = approversSnap.docs.map(d=>d.data().username).filter(u=>u && u !== currentUser.username);
+      for(const to of approvers){
+        await addNotification(to, "leave_request",
+          "New Leave Request",
+          `${currentUser.username} leave kettirukanga — ${date} (${reason}). Accept / Reject pannunga.`,
+          leaveRef.id);
+      }
+      for(const c of coverage){
+        if(c.substituteStaffUsername && c.substituteStaffUsername !== currentUser.username){
+          await addNotification(c.substituteStaffUsername, "leave_request",
+            "Substitute Class",
+            `${currentUser.username} leave (${date}) — neenga ${c.period} ${c.subject} class edukanum.`,
+            leaveRef.id);
+        }
+      }
+    }catch(e){ console.error("Leave notification error:", e); }
+    toast("Leave request saved ✅ — Pending (HOD/Admin accept/reject pannuvanga)");
     $("leaveReason").value = "";
     await loadMyLeaveRequests();
     if(currentUser.role === "admin" || currentUser.role === "hod") await loadAllLeaveRequests();
@@ -812,18 +843,87 @@ async function loadMyLeaveRequests(){
     const requests = snap.docs.map(d=>d.data()).sort((a,b)=> b.date.localeCompare(a.date));
     $("myLeaveTable").innerHTML = requests.map(r=>`
       <tr><td>${r.date}</td><td>${r.reason}</td><td>${r.isExamDay ? "Yes" : "No"}</td>
-      <td>${(r.coverage||[]).map(c=>`${c.period}→${c.substituteName||c.substituteStaffUsername}`).join(", ") || "-"}</td></tr>`).join("");
+      <td>${(r.coverage||[]).map(c=>`${c.period}→${c.substituteName||c.substituteStaffUsername}`).join(", ") || "-"}</td>
+      <td><span class="status-badge status-${(r.status||"Pending").toLowerCase()}">${r.status||"Pending"}</span></td></tr>`).join("");
   }catch(err){ console.error("loadMyLeaveRequests error:", err); }
 }
 
 async function loadAllLeaveRequests(){
   try{
     const snap = await db.collection("leaveRequests").get();
-    const requests = snap.docs.map(d=>d.data()).sort((a,b)=> b.date.localeCompare(a.date));
+    const requests = snap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=> b.date.localeCompare(a.date));
     $("allLeaveTable").innerHTML = requests.map(r=>`
       <tr><td>${r.staffUsername}</td><td>${r.date}</td><td>${r.reason}</td><td>${r.isExamDay ? "Yes" : "No"}</td>
-      <td>${(r.coverage||[]).map(c=>`${c.period}→${c.substituteName||c.substituteStaffUsername}`).join(", ") || "-"}</td></tr>`).join("");
+      <td>${(r.coverage||[]).map(c=>`${c.period}→${c.substituteName||c.substituteStaffUsername}`).join(", ") || "-"}</td>
+      <td><span class="status-badge status-${(r.status||"Pending").toLowerCase()}">${r.status||"Pending"}</span></td>
+      <td>${(r.status||"Pending")==="Pending"
+        ? `<button class="att-btn att-present selected" onclick="decideLeaveRequest('${r.id}','Accepted')">✅ Accept</button>
+           <button class="att-btn att-absent selected" onclick="decideLeaveRequest('${r.id}','Rejected')">❌ Reject</button>`
+        : `<small>${r.decidedBy ? "by " + r.decidedBy : ""}</small>`}</td></tr>`).join("");
   }catch(err){ console.error("loadAllLeaveRequests error:", err); }
+}
+
+// HOD / Admin: Accept or Reject a leave request. The staff who applied
+// gets a notification about the decision.
+async function decideLeaveRequest(leaveId, decision){
+  try{
+    const doc = await db.collection("leaveRequests").doc(leaveId).get();
+    if(!doc.exists){ alert("Leave request not found"); return; }
+    const leave = doc.data();
+    if((leave.status||"Pending") !== "Pending"){ toast("Already decided: " + leave.status); return; }
+    await db.collection("leaveRequests").doc(leaveId).update({
+      status: decision, decidedBy: currentUser.username, decidedAt: new Date().toISOString()
+    });
+    await addNotification(leave.staffUsername, "leave_decision",
+      "Leave " + decision,
+      `Unga ${leave.date} leave request ${decision} aachu (${decision==="Accepted" ? "✅" : "❌"}) — ${currentUser.username}.`,
+      leaveId);
+    toast(`Leave ${decision} ✅`);
+    await loadMyLeaveRequests();
+    await loadAllLeaveRequests();
+  }catch(err){ alert("Leave decision error: " + err.message); console.error(err); }
+}
+
+// ==========================================================
+// NOTIFICATIONS (Firestore collection "notifications")
+// One doc per user: { toUsername, type, title, message, relatedId, read, createdAt }
+// ==========================================================
+async function addNotification(toUsername, type, title, message, relatedId){
+  if(!toUsername) return;
+  try{
+    await db.collection("notifications").add({
+      toUsername, type, title, message, relatedId: relatedId || "",
+      read: false, createdAt: new Date().toISOString()
+    });
+  }catch(e){ console.error("addNotification error:", e); }
+}
+
+async function loadNotifications(){
+  try{
+    const list = $("notificationList");
+    if(!list) return;
+    const snap = await db.collection("notifications").where("toUsername","==",currentUser.username).get();
+    const notes = snap.docs.map(d=>({id:d.id, ...d.data()}))
+      .sort((a,b)=> (b.createdAt||"").localeCompare(a.createdAt||"")).slice(0, 50);
+    if(notes.length === 0){
+      list.innerHTML = "<p>Notifications edhuvum illa. Leave request / class notification vantha inga varum.</p>";
+      return;
+    }
+    list.innerHTML = notes.map(n=>`
+      <div class="notif-row ${n.read ? "" : "unread"}">
+        <b>${n.title}</b> <small>${(n.createdAt||"").slice(0,16).replace("T"," ")}</small>
+        <div>${n.message}</div>
+      </div>`).join("");
+  }catch(err){ console.error("loadNotifications error:", err); }
+}
+
+async function markAllNotificationsRead(){
+  try{
+    const snap = await db.collection("notifications").where("toUsername","==",currentUser.username).where("read","==",false).get();
+    for(const d of snap.docs){ await db.collection("notifications").doc(d.id).update({read:true}); }
+    toast("All notifications read ✅");
+    loadNotifications();
+  }catch(err){ alert("Mark read error: " + err.message); console.error(err); }
 }
 
 // ==========================================================
@@ -1154,6 +1254,11 @@ function fireClassNotification(entry){
     const n = new Notification("Go to Class", { body: msg, icon: "icon-192.png" });
     n.onclick = () => { window.focus(); goToClassFromAlert(); };
   }
+  // In the Android APK, WebView has no browser Notification API, so ask
+  // the app to show a real native mobile notification instead.
+  try{
+    if(window.AndroidBridge && AndroidBridge.showNotification) AndroidBridge.showNotification("Go to Class 📚", msg);
+  }catch(e){ /* ignore — in-app alert above still shows */ }
   try{ db.collection("notification_log").add({ timetableId: entry.id, staffUsername: currentUser.username, message: msg, firedAt: new Date().toISOString() }); }
   catch(e){ /* non-critical */ }
 }

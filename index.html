@@ -260,6 +260,12 @@
 
       <div id="notifications" class="page hidden">
         <div class="card">
+          <h2>My Notifications 🔔</h2>
+          <p>Leave request, Accept / Reject decision, substitute class — ella notification um inga varum. Class ku poganum na, class start aagura 5 min munnadi mobile la notification varum.</p>
+          <button onclick="markAllNotificationsRead()">Mark All as Read</button>
+          <div id="notificationList" style="margin-top:12px"><p>Loading...</p></div>
+        </div>
+        <div class="card">
           <h2>Parent SMS & WhatsApp</h2>
           <p>Students list-la SMS / WhatsApp button click pannunga.</p>
         </div>
@@ -398,7 +404,7 @@
           <h2>My Leave Requests</h2>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Date</th><th>Reason</th><th>Exam Day</th><th>Periods Covered</th></tr></thead>
+              <thead><tr><th>Date</th><th>Reason</th><th>Exam Day</th><th>Periods Covered</th><th>Status</th></tr></thead>
               <tbody id="myLeaveTable"></tbody>
             </table>
           </div>
@@ -407,7 +413,7 @@
           <h2>All Staff Leave Requests (Admin/HOD)</h2>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Staff</th><th>Date</th><th>Reason</th><th>Exam Day</th><th>Periods Covered</th></tr></thead>
+              <thead><tr><th>Staff</th><th>Date</th><th>Reason</th><th>Exam Day</th><th>Periods Covered</th><th>Status</th><th>Action (HOD/Admin)</th></tr></thead>
               <tbody id="allLeaveTable"></tbody>
             </table>
           </div>
