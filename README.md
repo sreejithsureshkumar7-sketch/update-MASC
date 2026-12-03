@@ -292,3 +292,10 @@ rules and logins private, and do not share staff or admin passwords.
   report has 0 students. Student app: "Today's timetable" now shows
   only today's classes, "Period Period 1" is fixed, and its
   notification bridge matches the Madha APK.
+- **v1.12** — Supabase added alongside Firebase: Firebase stays the
+  primary database and the only read source, but every save (students,
+  attendance, subjects, timetable, users, staff leave, student leave,
+  notifications, and their deletes) is now also mirrored to Supabase
+  tables, so the data exists in both places. If Supabase is
+  unreachable the Firebase save still succeeds. Supabase project:
+  ixmwgztcfcqrwobvshvn.

@@ -258,7 +258,8 @@ async function saveStudent(){
       photoURL = await ref.getDownloadURL();
     }
     student.photoURL = photoURL;
-    await db.collection("students").add(student);
+    const studentRef = await db.collection("students").add(student);
+    sbUpsertStudent(studentRef.id, student); // Supabase mirror (no-op until configured)
     toast("Student saved in Firebase ✅");
     document.querySelectorAll("#students input").forEach(i=>i.value="");
     $("sDept").value=""; $("sYear").value=""; $("sGender").value="";
@@ -357,6 +358,7 @@ async function saveStudentEdit(){
       updated.photoURL = await ref.getDownloadURL();
     }
     await db.collection("students").doc(editingStudentId).update(updated);
+    sbUpsert("students", editingStudentId, sbStudent(updated)); // Supabase mirror
     toast("Student details updated ✅");
     closeEditStudentModal();
     loadStudents();
@@ -460,12 +462,14 @@ async function saveAttendance(){
 
     for(const r of rows){
       for(const period of periods){
-        await db.collection("attendance").add({
+        const attRec = {
           studentId:r.dataset.id, name:r.dataset.name, roll:r.dataset.roll, regNo:r.dataset.regno || "", status:r.dataset.status || "Present",
           date, subject, department, year, period, markedBy: currentUser ? currentUser.username : "admin",
           createdAt:new Date().toISOString(), week:getWeekKey(new Date(date)),
           month:new Date(date).toLocaleString("en-US",{month:"short",year:"numeric"})
-        });
+        };
+        const attRef = await db.collection("attendance").add(attRec);
+        sbUpsertAttendance(attRef.id, attRec); // Supabase mirror
       }
     }
     toast(`Attendance saved for ${periods.length} period(s) ✅`);
@@ -680,7 +684,9 @@ async function saveUser(){
     if(role === "incharge" && !year){ alert("Class Incharge ku Year um select pannanum (entha class ku incharge nu)"); return; }
     const existing = await db.collection("users").where("username","==",username).limit(1).get();
     if(!existing.empty){ alert("Username already exists"); return; }
-    await db.collection("users").add({ role, username, password, department, year, section, createdAt:new Date().toISOString() });
+    const userRec = { role, username, password, department, year, section, createdAt:new Date().toISOString() };
+    const userRef = await db.collection("users").add(userRec);
+    sbUpsertUser(userRef.id, userRec); // Supabase mirror
     toast("Login created ✅");
     $("uUsername").value=""; $("uPassword").value=""; $("uDept").value=""; $("uYear").value=""; $("uSection").value="";
     loadUsers();
@@ -701,6 +707,7 @@ async function deleteUser(id){
   if(!currentUser || (currentUser.role !== "admin" && currentUser.role !== "hod")){ alert("Idha admin/HOD mattum thaan use panna mudiyum"); return; }
   if(!confirm("Delete this login?")) return;
   await db.collection("users").doc(id).delete();
+  sbDelete("users", id); // Supabase mirror
   toast("Login deleted");
   loadUsers();
 }
@@ -753,19 +760,27 @@ async function promoteAllStudents(yearNum){
     const students = snap.docs.map(d=>({id:d.id, ...d.data()}));
     let batch = db.batch();
     let opCount = 0, promoted = 0, passedOut = 0;
+    const sbPromoted = []; // {id, year} — mirrored to Supabase after commit
+    const sbPassedOut = []; // ids — deleted from Supabase students after commit
     for(const s of students){
       if(NEXT_YEAR_MAP[s.year]){
         batch.update(db.collection("students").doc(s.id), { year: NEXT_YEAR_MAP[s.year] });
+        sbPromoted.push({ id: s.id, year: NEXT_YEAR_MAP[s.year] });
         opCount++; promoted++;
       } else if(s.year === "III Year"){
         const { id, ...rest } = s;
         batch.set(db.collection("passedOut").doc(id), { ...rest, passOutYear: yearNum, promotedAt: new Date().toISOString() });
         batch.delete(db.collection("students").doc(id));
+        sbPassedOut.push(id);
         opCount += 2; passedOut++;
       }
       if(opCount >= 400){ await batch.commit(); batch = db.batch(); opCount = 0; }
     }
     if(opCount > 0) await batch.commit();
+    // Supabase mirror (passedOut has no Supabase table, so those students
+    // simply leave the students table there too).
+    sbPromoted.forEach(p=> sbUpsert("students", p.id, { year: p.year }));
+    sbPassedOut.forEach(sid=> sbDelete("students", sid));
     await db.collection("settings").doc("academic").set({ lastPromotionYear: yearNum, lastRunAt: new Date().toISOString() }, { merge:true });
     toast(`Promotion done ✅ ${promoted} promoted, ${passedOut} passed out`);
     loadPromotionStatus();
@@ -801,7 +816,9 @@ async function saveSubject(){
     const isSpecial = $("subSpecial").checked;
     const semester = isSpecial ? "Both" : $("subSemester").value;
     if(!name){ alert("Subject name podunga"); return; }
-    await db.collection("subjects").add({ department, year, semester, name, isSpecial, createdAt:new Date().toISOString() });
+    const subjRec = { department, year, semester, name, isSpecial, createdAt:new Date().toISOString() };
+    const subjRef = await db.collection("subjects").add(subjRec);
+    sbUpsertSubject(subjRef.id, subjRec); // Supabase mirror
     toast("Subject added ✅");
     $("subName").value=""; $("subSpecial").checked = false;
     loadSubjects();
@@ -813,8 +830,10 @@ async function loadSubjects(){
     let snap = await db.collection("subjects").get();
     if(snap.empty){
       // First-time convenience seed so PT/Library are always available
-      await db.collection("subjects").add({ department:"All Departments", year:"All Years", semester:"Both", name:"PT Period", isSpecial:true, createdAt:new Date().toISOString() });
-      await db.collection("subjects").add({ department:"All Departments", year:"All Years", semester:"Both", name:"Library Hour", isSpecial:true, createdAt:new Date().toISOString() });
+      const ptRef = await db.collection("subjects").add({ department:"All Departments", year:"All Years", semester:"Both", name:"PT Period", isSpecial:true, createdAt:new Date().toISOString() });
+      sbUpsertSubject(ptRef.id, { department:"All Departments", year:"All Years", semester:"Both", name:"PT Period" });
+      const libRef = await db.collection("subjects").add({ department:"All Departments", year:"All Years", semester:"Both", name:"Library Hour", isSpecial:true, createdAt:new Date().toISOString() });
+      sbUpsertSubject(libRef.id, { department:"All Departments", year:"All Years", semester:"Both", name:"Library Hour" });
       snap = await db.collection("subjects").get();
     }
     const subjects = snap.docs.map(d=>({id:d.id, ...d.data()}));
@@ -831,6 +850,7 @@ async function deleteSubject(id){
   }
   if(!confirm("Delete this subject?")) return;
   await db.collection("subjects").doc(id).delete();
+  sbDelete("subjects", id); // Supabase mirror
   toast("Subject deleted");
   loadSubjects();
 }
@@ -943,11 +963,13 @@ async function submitLeaveRequest(){
       }
     }
 
-    const leaveRef = await db.collection("leaveRequests").add({
+    const leaveRec = {
       staffUsername: currentUser.username, date, reason, isExamDay, coverage,
       status: "Pending", decidedBy: "", decidedAt: "",
       createdAt: new Date().toISOString()
-    });
+    };
+    const leaveRef = await db.collection("leaveRequests").add(leaveRec);
+    sbUpsertLeaveRequest(leaveRef.id, leaveRec); // Supabase mirror
     // Notify HOD/Admin + substitute staff, so they see it in Notifications.
     try{
       const approversSnap = await db.collection("users").where("role","in",["admin","hod"]).get();
@@ -1008,9 +1030,9 @@ async function decideLeaveRequest(leaveId, decision){
     if(!doc.exists){ alert("Leave request not found"); return; }
     const leave = doc.data();
     if((leave.status||"Pending") !== "Pending"){ toast("Already decided: " + leave.status); return; }
-    await db.collection("leaveRequests").doc(leaveId).update({
-      status: decision, decidedBy: currentUser.username, decidedAt: new Date().toISOString()
-    });
+    const leaveDecision = { status: decision, decidedBy: currentUser.username, decidedAt: new Date().toISOString() };
+    await db.collection("leaveRequests").doc(leaveId).update(leaveDecision);
+    sbUpsert("leave_requests", leaveId, sbLeaveRequest(leaveDecision)); // Supabase mirror
     await addNotification(leave.staffUsername, "leave_decision",
       "Leave " + decision,
       `Unga ${leave.date} leave request ${decision} aachu (${decision==="Accepted" ? "✅" : "❌"}) — ${currentUser.username}.`,
@@ -1065,12 +1087,14 @@ async function submitStudentLeaveRequest(){
     if(!reason){ alert("Reason podunga"); return; }
     const s = studentLeaveOptionsData.find(x=>x.id===studentId);
     if(!s){ alert("Student data kidaikala, page refresh pannunga"); return; }
-    const ref = await db.collection("studentLeaveRequests").add({
+    const slRec = {
       studentId, studentName: s.name, roll: s.roll,
       department: s.department, year: s.year, section: s.section || "",
       date, reason, status: "Pending", decidedBy: "", decidedAt: "",
       submittedBy: currentUser.username, createdAt: new Date().toISOString()
-    });
+    };
+    const ref = await db.collection("studentLeaveRequests").add(slRec);
+    sbUpsertStudentLeave(ref.id, slRec); // Supabase mirror
     // Notify the class incharge(s) for this class + HOD, so they can decide.
     try{
       const usersSnap = await db.collection("users").get();
@@ -1131,9 +1155,9 @@ async function decideStudentLeaveRequest(leaveId, decision){
     if(!doc.exists){ alert("Leave request not found"); return; }
     const leave = doc.data();
     if((leave.status||"Pending") !== "Pending"){ toast("Already decided: " + leave.status); return; }
-    await db.collection("studentLeaveRequests").doc(leaveId).update({
-      status: decision, decidedBy: currentUser.username, decidedAt: new Date().toISOString()
-    });
+    const slDecision = { status: decision, decidedBy: currentUser.username, decidedAt: new Date().toISOString() };
+    await db.collection("studentLeaveRequests").doc(leaveId).update(slDecision);
+    sbUpsert("student_leave_requests", leaveId, sbStudentLeave(slDecision)); // Supabase mirror
     // Only notify when submittedBy is a real login username. Student-app
     // applicants submit with their Register Number, which no login matches,
     // so notifying it would create an orphan nobody ever sees (M2 fix) —
@@ -1159,10 +1183,12 @@ async function decideStudentLeaveRequest(leaveId, decision){
 async function addNotification(toUsername, type, title, message, relatedId){
   if(!toUsername) return;
   try{
-    await db.collection("notifications").add({
+    const notifRec = {
       toUsername, type, title, message, relatedId: relatedId || "",
       read: false, createdAt: new Date().toISOString()
-    });
+    };
+    const notifRef = await db.collection("notifications").add(notifRec);
+    sbUpsertNotification(notifRef.id, notifRec); // Supabase mirror
   }catch(e){ console.error("addNotification error:", e); }
 }
 
@@ -1188,7 +1214,7 @@ async function loadNotifications(){
 async function markAllNotificationsRead(){
   try{
     const snap = await db.collection("notifications").where("toUsername","==",currentUser.username).where("read","==",false).get();
-    for(const d of snap.docs){ await db.collection("notifications").doc(d.id).update({read:true}); }
+    for(const d of snap.docs){ await db.collection("notifications").doc(d.id).update({read:true}); sbUpsert("notifications", d.id, { read: true }); } // Supabase mirror
     toast("All notifications read ✅");
     loadNotifications();
   }catch(err){ alert("Mark read error: " + err.message); console.error(err); }
@@ -1220,7 +1246,8 @@ async function saveTimetableEntry(){
       .where("dayOfWeek","==",entry.dayOfWeek)
       .where("period","==",entry.period).get();
     if(!dupSnap.empty){ alert("Andha day + period ku already oru entry iruku — delete panni thirumba try pannunga"); return; }
-    await db.collection("timetable").add(entry);
+    const ttRef = await db.collection("timetable").add(entry);
+    sbUpsertTimetable(ttRef.id, entry); // Supabase mirror
     toast("Timetable entry saved ✅");
     $("ttSection").value=""; $("ttSubject").value="";
     loadMyTimetable();
@@ -1242,6 +1269,7 @@ async function loadMyTimetable(){
 async function deleteTimetableEntry(id){
   if(!confirm("Delete this timetable entry?")) return;
   await db.collection("timetable").doc(id).delete();
+  sbDelete("timetable", id); // Supabase mirror
   toast("Deleted");
   loadMyTimetable();
   if(currentUser.role === "staff") initStaffNotifications();
@@ -1458,6 +1486,7 @@ async function confirmPdfTimetable(){
       batch.set(ref, { code, department: leg.department, year: leg.year, isLab: !!leg.isLab, subject: leg.subject || code }, { merge:true });
     });
     let entryCount = 0;
+    const sbTtNew = []; // {id, entry} — mirrored to Supabase after the batch commits
     pdfParsedGrid.forEach(row=>{
       const dow = pdfDayWeekdayDraft[row.dayLabel];
       row.cells.forEach((code, idx)=>{
@@ -1467,17 +1496,22 @@ async function confirmPdfTimetable(){
         const period = `Period ${idx+1}`;
         const [startTime, endTime] = PERIOD_TIMES[period] || ["",""];
         const ref = db.collection("timetable").doc();
-        batch.set(ref, {
+        const ttEntry = {
           staffUsername: currentUser.username, staffName: currentUser.username,
           dayOfWeek: dow, period, startTime, endTime,
           department: leg.department, year: leg.year, section: "",
           subject: leg.subject || code, sourceCode: code, isLab: !!leg.isLab,
           createdAt: new Date().toISOString()
-        });
+        };
+        batch.set(ref, ttEntry);
+        sbTtNew.push({ id: ref.id, entry: ttEntry });
         entryCount++;
       });
     });
     await batch.commit();
+    // Supabase mirror: old entries leave the table, new ones are added.
+    oldSnap.docs.forEach(d=> sbDelete("timetable", d.id));
+    sbTtNew.forEach(e=> sbUpsertTimetable(e.id, e.entry));
     toast(`Timetable upload aayiduchu ✅ ${entryCount} periods added`);
     cancelPdfPreview();
     loadMyTimetable();
