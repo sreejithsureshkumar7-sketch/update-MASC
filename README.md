@@ -299,3 +299,10 @@ rules and logins private, and do not share staff or admin passwords.
   tables, so the data exists in both places. If Supabase is
   unreachable the Firebase save still succeeds. Supabase project:
   ixmwgztcfcqrwobvshvn.
+- **v1.13** — Firestore read fix so the free-tier quota never runs
+  out: student login now queries by Register Number (1 read instead
+  of all 282 students); the student dashboard loads attendance,
+  leaves and timetable with targeted queries; the Render server polls
+  every 15 minutes and skips the students fetch when no new
+  attendance exists; the Madha app caches the students and subjects
+  lists for 5 minutes instead of re-fetching them on every page.

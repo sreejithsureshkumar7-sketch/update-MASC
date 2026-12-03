@@ -263,15 +263,36 @@ async function saveStudent(){
     toast("Student saved in Firebase ✅");
     document.querySelectorAll("#students input").forEach(i=>i.value="");
     $("sDept").value=""; $("sYear").value=""; $("sGender").value="";
+    invalidateStudentsCache();
     loadStudents();
   }catch(err){ alert("Firebase save error: " + err.message); console.error(err); }
 }
 
+// ---- Students list cache (v1.13 read fix) ----
+// The full students list (282 docs) was re-fetched from Firestore on
+// every page switch — 52 full scans = 14,665 reads in one day, which
+// blew the free-tier quota. Cache the full list in memory and reuse
+// it for up to 5 minutes; any change made in this session invalidates
+// it, so the list is never stale after your own edits.
+let studentsCache = null;      // full sorted list, unfiltered
+let studentsCacheTime = 0;
+const STUDENTS_CACHE_TTL_MS = 5 * 60 * 1000;
+function invalidateStudentsCache(){ studentsCache = null; studentsCacheTime = 0; }
+async function fetchStudentsCached(){
+  const now = Date.now();
+  if(studentsCache && (now - studentsCacheTime) < STUDENTS_CACHE_TTL_MS) return studentsCache;
+  const snap = await db.collection("students").get();
+  const students = snap.docs.map(d=>({id:d.id,...d.data()}));
+  students.sort((a,b)=> naturalCompare(a.roll||"", b.roll||""));
+  studentsCache = students;
+  studentsCacheTime = now;
+  return students;
+}
+
 async function loadStudents(applyPageFilters){
   try{
-    const snap = await db.collection("students").get();
-    let students = snap.docs.map(d=>({id:d.id,...d.data()}));
-    students.sort((a,b)=> naturalCompare(a.roll||"", b.roll||""));
+    // Copy: page filters below must never mutate the cached list.
+    let students = (await fetchStudentsCached()).slice();
     // Attendance / Student Leave call this with false, so a filter left set
     // on the Students page never hides students from those lists (B4 fix).
     const useFilters = applyPageFilters !== false;
@@ -361,6 +382,7 @@ async function saveStudentEdit(){
     sbUpsert("students", editingStudentId, sbStudent(updated)); // Supabase mirror
     toast("Student details updated ✅");
     closeEditStudentModal();
+    invalidateStudentsCache();
     loadStudents();
   }catch(err){ alert("Update error: " + err.message); console.error(err); }
 }
@@ -482,9 +504,8 @@ async function saveAttendance(){
 
 async function loadDashboard(){
   try{
-  const sSnap = await db.collection("students").get();
+  const students = await fetchStudentsCached();
   const aSnap = await db.collection("attendance").get();
-  const students = sSnap.docs.map(d=>({id:d.id, ...d.data()}));
   const studentById = {}; students.forEach(s=> studentById[s.id] = s);
   const attendance = aSnap.docs.map(d=>d.data());
 
@@ -563,9 +584,8 @@ function reportFilterText(){
 }
 
 async function generateReport(){
-  const sSnap = await db.collection("students").get();
+  let students = await fetchStudentsCached();
   const aSnap = await db.collection("attendance").get();
-  let students = sSnap.docs.map(d=>({id:d.id,...d.data()}));
   const attendance = aSnap.docs.map(d=>d.data());
   const dept = $("rDept").value, year = $("rYear").value, subject = $("rSubject").value.trim().toLowerCase();
   const period = $("rPeriod") ? $("rPeriod").value : "";
@@ -784,7 +804,7 @@ async function promoteAllStudents(yearNum){
     await db.collection("settings").doc("academic").set({ lastPromotionYear: yearNum, lastRunAt: new Date().toISOString() }, { merge:true });
     toast(`Promotion done ✅ ${promoted} promoted, ${passedOut} passed out`);
     loadPromotionStatus();
-    if($("students") && !$("students").classList.contains("hidden")) loadStudents();
+    if($("students") && !$("students").classList.contains("hidden")){ invalidateStudentsCache(); loadStudents(); }
   }catch(err){ alert("Promotion error: " + err.message); console.error(err); }
 }
 
@@ -821,22 +841,39 @@ async function saveSubject(){
     sbUpsertSubject(subjRef.id, subjRec); // Supabase mirror
     toast("Subject added ✅");
     $("subName").value=""; $("subSpecial").checked = false;
+    invalidateSubjectsCache();
     loadSubjects();
   }catch(err){ alert("Save subject error: " + err.message); console.error(err); }
 }
 
+// Subjects list cache (v1.13 read fix) — same pattern as students:
+// 72 docs re-fetched on every Subjects page visit and every subject
+// dropdown load. Cache for up to 5 minutes; invalidated on any change.
+let subjectsCache = null;
+let subjectsCacheTime = 0;
+const SUBJECTS_CACHE_TTL_MS = 5 * 60 * 1000;
+function invalidateSubjectsCache(){ subjectsCache = null; subjectsCacheTime = 0; }
+async function fetchSubjectsCached(){
+  const now = Date.now();
+  if(subjectsCache && (now - subjectsCacheTime) < SUBJECTS_CACHE_TTL_MS) return subjectsCache;
+  const snap = await db.collection("subjects").get();
+  subjectsCache = snap.docs.map(d=>({id:d.id, ...d.data()}));
+  subjectsCacheTime = now;
+  return subjectsCache;
+}
+
 async function loadSubjects(){
   try{
-    let snap = await db.collection("subjects").get();
-    if(snap.empty){
+    let subjects = await fetchSubjectsCached();
+    if(!subjects.length){
       // First-time convenience seed so PT/Library are always available
       const ptRef = await db.collection("subjects").add({ department:"All Departments", year:"All Years", semester:"Both", name:"PT Period", isSpecial:true, createdAt:new Date().toISOString() });
       sbUpsertSubject(ptRef.id, { department:"All Departments", year:"All Years", semester:"Both", name:"PT Period" });
       const libRef = await db.collection("subjects").add({ department:"All Departments", year:"All Years", semester:"Both", name:"Library Hour", isSpecial:true, createdAt:new Date().toISOString() });
       sbUpsertSubject(libRef.id, { department:"All Departments", year:"All Years", semester:"Both", name:"Library Hour" });
-      snap = await db.collection("subjects").get();
+      invalidateSubjectsCache();
+      subjects = await fetchSubjectsCached();
     }
-    const subjects = snap.docs.map(d=>({id:d.id, ...d.data()}));
     const canManage = currentUser && (currentUser.role === "admin" || currentUser.role === "hod");
     $("subjectTable").innerHTML = subjects.map(s=>`
       <tr><td>${s.name}</td><td>${s.department}</td><td>${s.year}</td><td>${s.semester||"Both"}</td><td>${s.isSpecial ? "Special" : "Regular"}</td>
@@ -852,6 +889,7 @@ async function deleteSubject(id){
   await db.collection("subjects").doc(id).delete();
   sbDelete("subjects", id); // Supabase mirror
   toast("Subject deleted");
+  invalidateSubjectsCache();
   loadSubjects();
 }
 
@@ -861,8 +899,7 @@ async function loadSubjectOptions(){
   const sel = $("aSubject");
   if(!dept || !year){ sel.innerHTML = `<option value="">Select Subject</option>`; return; }
   try{
-    const snap = await db.collection("subjects").get();
-    const subjects = snap.docs.map(d=>d.data()).filter(s=>
+    const subjects = (await fetchSubjectsCached()).filter(s=>
       (s.department === dept || s.department === "All Departments") &&
       (s.year === year || s.year === "All Years") &&
       (s.isSpecial || (s.semester || "Odd") === semester || s.semester === "Both")
