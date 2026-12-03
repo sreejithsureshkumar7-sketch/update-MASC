@@ -177,7 +177,7 @@ This is a plain HTML / CSS / JavaScript app with no build step.
 The Android app is a WebView wrapper around this same web app.
 
 - Package: `com.madha.attendance`
-- Latest version: **1.4** (versionCode 5)
+- Latest version: **1.5** (versionCode 6)
 - Minimum Android: 10 (API 29), target Android 14 (API 34)
 
 Install the APK on an Android phone, allow installation from unknown
@@ -245,3 +245,8 @@ rules and logins private, and do not share staff or admin passwords.
   leave applied there appears in Student Leave here (multi-day ranges
   shown as From → To), and the decision is visible back in the
   student app.
+- **v1.5** — Mobile-first responsive UI: on phones the menu becomes a
+  bottom navigation bar with big icons and large tap targets, the
+  top bar stays visible, and attendance buttons are full-width; on
+  PC the menu is a left sidebar as before. The current page is
+  highlighted in the menu.

@@ -192,6 +192,10 @@ function showPage(page){
   document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
   $(page).classList.remove("hidden");
   $("pageTitle").innerText = page.charAt(0).toUpperCase()+page.slice(1);
+  // Highlight the current page in the sidebar / bottom nav.
+  const navForPage = { dashboard:"navDashboard", students:"navStudents", attendance:"navAttendance", reports:"navReports", notifications:"navNotifications", timetable:"navTimetable", alumni:"navAlumni", subjects:"navSubjects", leave:"navLeave", studentLeave:"navStudentLeave", users:"usersNavBtn", settings:"navSettings" };
+  document.querySelectorAll(".sidebar button").forEach(b=>b.classList.remove("active"));
+  if(navForPage[page] && $(navForPage[page])) $(navForPage[page]).classList.add("active");
   if(page==="dashboard") loadDashboard();
   if(page==="students"){ lockDeptYear("filterDept","filterYear"); lockDeptYear("sDept","sYear"); loadStudents(); }
   if(page==="attendance"){ lockDeptYear("aDept","aYear"); if($("aSemester")) $("aSemester").value = currentSemesterCache; checkPeriodLocks(); }
