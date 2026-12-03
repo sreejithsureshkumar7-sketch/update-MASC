@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 let currentUser = null;
 let studentsData = [];
 let reportRows = [];
+let reportGenerated = false; // set by generateReport; downloads check this, not row count (m8 fix)
 let chart = null;
 let boysChart = null, girlsChart = null, deptChart = null;
 let currentSemesterCache = "Odd";
@@ -170,8 +171,8 @@ function applyRoleAccess(){
   const access = {
     admin:    { navDashboard:1, navStudents:1, navAttendance:1, navReports:1, navNotifications:1, navTimetable:1, navAlumni:1, navSubjects:1, navLeave:1, navStudentLeave:1, navSettings:1, usersNavBtn:1, landing:"dashboard" },
     hod:      { navDashboard:1, navStudents:1, navAttendance:1, navReports:1, navNotifications:1, navTimetable:1, navAlumni:1, navSubjects:1, navLeave:1, navStudentLeave:1, navSettings:1, usersNavBtn:0, landing:"dashboard" },
-    staff:    { navDashboard:0, navStudents:0, navAttendance:1, navReports:0, navNotifications:0, navTimetable:1, navAlumni:0, navSubjects:0, navLeave:1, navStudentLeave:1, navSettings:0, usersNavBtn:0, landing:"attendance" },
-    cr:       { navDashboard:0, navStudents:1, navAttendance:0, navReports:0, navNotifications:0, navTimetable:0, navAlumni:0, navSubjects:0, navLeave:0, navStudentLeave:1, navSettings:0, usersNavBtn:0, landing:"students" },
+    staff:    { navDashboard:0, navStudents:0, navAttendance:1, navReports:0, navNotifications:1, navTimetable:1, navAlumni:0, navSubjects:0, navLeave:1, navStudentLeave:1, navSettings:0, usersNavBtn:0, landing:"attendance" },
+    cr:       { navDashboard:0, navStudents:1, navAttendance:0, navReports:0, navNotifications:1, navTimetable:0, navAlumni:0, navSubjects:0, navLeave:0, navStudentLeave:1, navSettings:0, usersNavBtn:0, landing:"students" },
     incharge: { navDashboard:0, navStudents:1, navAttendance:0, navReports:0, navNotifications:1, navTimetable:0, navAlumni:0, navSubjects:0, navLeave:0, navStudentLeave:1, navSettings:0, usersNavBtn:0, landing:"studentLeave" }
   };
   const rules = access[role] || access.staff;
@@ -198,7 +199,7 @@ function showPage(page){
   if(navForPage[page] && $(navForPage[page])) $(navForPage[page]).classList.add("active");
   if(page==="dashboard") loadDashboard();
   if(page==="students"){ lockDeptYear("filterDept","filterYear"); lockDeptYear("sDept","sYear"); defaultPhoneField("sPhone"); defaultPhoneField("sParentPhone"); loadStudents(); }
-  if(page==="attendance"){ lockDeptYear("aDept","aYear"); if($("aSemester")) $("aSemester").value = currentSemesterCache; checkPeriodLocks(); }
+  if(page==="attendance"){ lockDeptYear("aDept","aYear"); if($("aSemester")) $("aSemester").value = currentSemesterCache; loadSubjectOptions(); checkPeriodLocks(); }
   if(page==="reports") generateReport();
   if(page==="settings"){ firebaseCheck(); loadPromotionStatus(); loadCurrentSemesterSetting(); }
   if(page==="users") loadUsers();
@@ -227,6 +228,12 @@ function normalizePhone(value){
 function defaultPhoneField(id){
   const el = $(id);
   if(el && !el.value.trim()) el.value = "+91 ";
+}
+
+// Escape a value for a double-quoted HTML attribute (names like D'Souza
+// broke the SMS/WhatsApp buttons when passed inline — m6 fix).
+function escAttr(s){
+  return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 }
 
 async function saveStudent(){
@@ -259,14 +266,17 @@ async function saveStudent(){
   }catch(err){ alert("Firebase save error: " + err.message); console.error(err); }
 }
 
-async function loadStudents(){
+async function loadStudents(applyPageFilters){
   try{
     const snap = await db.collection("students").get();
     let students = snap.docs.map(d=>({id:d.id,...d.data()}));
     students.sort((a,b)=> naturalCompare(a.roll||"", b.roll||""));
-    const dept = $("filterDept") ? $("filterDept").value : "";
-    const year = $("filterYear") ? $("filterYear").value : "";
-    const search = $("searchStudent") ? $("searchStudent").value.toLowerCase() : "";
+    // Attendance / Student Leave call this with false, so a filter left set
+    // on the Students page never hides students from those lists (B4 fix).
+    const useFilters = applyPageFilters !== false;
+    const dept = useFilters && $("filterDept") ? $("filterDept").value : "";
+    const year = useFilters && $("filterYear") ? $("filterYear").value : "";
+    const search = useFilters && $("searchStudent") ? $("searchStudent").value.toLowerCase() : "";
     if(dept) students = students.filter(s=>s.department===dept);
     if(year) students = students.filter(s=>s.year===year);
     if(search) students = students.filter(s=>(s.name||"").toLowerCase().includes(search) || (s.roll||"").toLowerCase().includes(search));
@@ -277,8 +287,8 @@ async function loadStudents(){
       <tr>
         <td>${s.photoURL ? `<img class="avatar" src="${s.photoURL}"/>` : "👤"}</td>
         <td>${s.name}</td><td>${s.roll}</td><td>${s.department}</td><td>${s.year}</td><td>${s.dob || "-"}</td><td>${s.parentPhone}</td>
-        <td><button class="sms" onclick="sendSMS('${s.parentPhone}','${s.name}')">SMS</button>
-        <button class="wa" onclick="sendWhatsApp('${s.parentPhone}','${s.name}')">WhatsApp</button></td>
+        <td><button class="sms" data-phone="${s.parentPhone}" data-name="${escAttr(s.name)}" onclick="sendSMS(this.dataset.phone, this.dataset.name)">SMS</button>
+        <button class="wa" data-phone="${s.parentPhone}" data-name="${escAttr(s.name)}" onclick="sendWhatsApp(this.dataset.phone, this.dataset.name)">WhatsApp</button></td>
         ${canEdit ? `<td><button onclick="editStudent('${s.id}')">Edit</button></td>` : ""}
       </tr>`).join("");
   }catch(err){ alert("Load students error: " + err.message); console.error(err); }
@@ -357,6 +367,14 @@ function getSelectedPeriods(){
   return [...document.querySelectorAll("#periodChecks input:checked")].map(c=>c.value);
 }
 
+// Clear the loaded attendance rows when Dept / Year / Subject / Date
+// changes, so stale rows can never be saved under the new selection (B3 fix).
+function clearAttendanceList(){
+  const list = $("attendanceList");
+  if(list) list.innerHTML = "";
+  attendanceContext = null;
+}
+
 // Disables (locks) any period that's already been marked today for the
 // current Date + Department + Year + Subject combo, so staff can't
 // accidentally press it twice. It naturally "resets fresh" every day
@@ -386,8 +404,10 @@ async function checkPeriodLocks(){
   }catch(err){ console.error("checkPeriodLocks error:", err); }
 }
 
+let attendanceContext = null; // dept/year/subject/date the rows were loaded for (B3 fix)
+
 async function loadAttendanceStudents(){
-  await loadStudents();
+  await loadStudents(false);
   await checkPeriodLocks();
   const dept = $("aDept").value, year = $("aYear").value, subject = $("aSubject").value.trim();
   const periods = getSelectedPeriods();
@@ -395,7 +415,8 @@ async function loadAttendanceStudents(){
   if(!$("aDate").value) $("aDate").value = getAttendanceDateStr();
   if(!dept || !year || !subject){ alert("Date, Subject, Department, Year required"); return; }
   if(periods.length===0){ alert("Select at least one Period (1 to 5) — already-marked periods are locked, oru puthu period select pannunga"); return; }
-  if(list.length===0){ $("attendanceList").innerHTML = "<p>No students found.</p>"; return; }
+  if(list.length===0){ $("attendanceList").innerHTML = "<p>No students found.</p>"; attendanceContext = null; return; }
+  attendanceContext = { dept, year, subject, date: $("aDate").value };
   $("attendanceList").innerHTML = list.map(s=>`
     <div class="row-card att-row" data-id="${s.id}" data-name="${s.name}" data-roll="${s.roll}" data-regno="${s.regNo || ""}" data-status="Present"><span><b>${s.name}</b> (${s.regNo || s.roll})</span>
     <span class="att-btns">
@@ -420,6 +441,10 @@ async function saveAttendance(){
     const rows = [...document.querySelectorAll("#attendanceList .att-row")];
     if(!date || !subject || !department || !year || rows.length===0){ alert("Load students first"); return; }
     if(periods.length===0){ alert("Select at least one Period (1 to 5)"); return; }
+    if(!attendanceContext || attendanceContext.dept !== department || attendanceContext.year !== year || attendanceContext.subject !== subject || attendanceContext.date !== date){
+      alert("Department / Year / Subject / Date maathitinga — 'Load Students' ah thirumba click panni aprom save pannunga (wrong class la save aaga koodathu nu).");
+      return;
+    }
 
     // Final re-check right before writing, so two staff can't double-mark the same period
     const lockSnap = await db.collection("attendance")
@@ -452,6 +477,7 @@ async function saveAttendance(){
 }
 
 async function loadDashboard(){
+  try{
   const sSnap = await db.collection("students").get();
   const aSnap = await db.collection("attendance").get();
   const students = sSnap.docs.map(d=>({id:d.id, ...d.data()}));
@@ -470,9 +496,14 @@ async function loadDashboard(){
   const todayAvg = todayAttendance.length ? Math.round((todayPresentHrs/todayAttendance.length)*100) : 0;
   $("avgPercent").innerText = todayAvg + "%";
 
-  renderDashboardChart(attendance, students);
-  renderGenderCharts(todayAttendance, studentById);
-  renderDepartmentChart(todayAttendance, students);
+  // Charts need Chart.js from the CDN — skip them offline instead of
+  // crashing the whole dashboard (m2 fix).
+  if(typeof Chart !== "undefined"){
+    renderDashboardChart(attendance, students);
+    renderGenderCharts(todayAttendance, studentById);
+    renderDepartmentChart(todayAttendance, students);
+  }
+  }catch(err){ console.error("loadDashboard error:", err); }
 }
 
 const DEPT_COLORS = {
@@ -537,6 +568,7 @@ async function generateReport(){
   const from = $("rFromDate") ? $("rFromDate").value : "";
   const to = $("rToDate") ? $("rToDate").value : "";
   reportMeta = { dept, year, subject: $("rSubject").value.trim(), period, from, to, generatedAt: new Date().toLocaleString("en-IN") };
+  reportGenerated = true;
   if(dept) students = students.filter(s=>s.department===dept);
   if(year) students = students.filter(s=>s.year===year);
   reportRows = students.map(s=>{
@@ -584,7 +616,7 @@ function reportFileName(ext){
 }
 
 function downloadCSV(){
-  if(!reportRows.length){ alert("Generate report first"); return; }
+  if(!reportGenerated){ alert("Generate report first"); return; }
   const lines = [
     ["Madha Attendance - Attendance Report"],
     [`Generated: ${reportMeta.generatedAt}`],
@@ -605,7 +637,7 @@ function downloadCSV(){
 // A proper formatted document (opens in Word / Google Docs) with the same
 // title, filters, summary and table as the on-screen report.
 function downloadWordReport(){
-  if(!reportRows.length){ alert("Generate report first"); return; }
+  if(!reportGenerated){ alert("Generate report first"); return; }
   const rowsHtml = reportRows.map(r=>`<tr><td>${r.name}</td><td>${r.regNo}</td><td>${r.present}</td><td>${r.absent}</td><td>${r.total}</td><td>${r.percentage}</td></tr>`).join("");
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Madha Attendance Report</title>
     <style>body{font-family:Arial,sans-serif;color:#111}h1{font-size:20px}h2{font-size:14px;color:#444}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px;text-align:left}th{background:#eef2ff}</style>
@@ -640,6 +672,7 @@ async function firebaseCheck(){
 }
 
 async function saveUser(){
+  if(!currentUser || (currentUser.role !== "admin" && currentUser.role !== "hod")){ alert("Idha admin/HOD mattum thaan use panna mudiyum"); return; }
   try{
     const role = $("uRole").value, username = $("uUsername").value.trim(), password = $("uPassword").value.trim();
     const department = $("uDept").value, year = $("uYear").value, section = $("uSection").value.trim();
@@ -665,6 +698,7 @@ async function loadUsers(){
 }
 
 async function deleteUser(id){
+  if(!currentUser || (currentUser.role !== "admin" && currentUser.role !== "hod")){ alert("Idha admin/HOD mattum thaan use panna mudiyum"); return; }
   if(!confirm("Delete this login?")) return;
   await db.collection("users").doc(id).delete();
   toast("Login deleted");
@@ -815,7 +849,7 @@ async function loadSubjectOptions(){
     );
     subjects.sort((a,b)=> (a.isSpecial === b.isSpecial) ? a.name.localeCompare(b.name) : (a.isSpecial ? 1 : -1));
     sel.innerHTML = `<option value="">Select Subject</option>` +
-      subjects.map(s=> `<option>${s.isSpecial ? "🔁 " : ""}${s.name}</option>`).join("");
+      subjects.map(s=> `<option value="${s.name}">${s.isSpecial ? "🔁 " : ""}${s.name}</option>`).join("");
   }catch(err){ console.error("loadSubjectOptions error:", err); }
 }
 
@@ -1011,7 +1045,7 @@ async function initStudentLeavePage(){
 
 async function loadStudentLeaveOptions(){
   try{
-    await loadStudents(); // fills studentsData
+    await loadStudents(false); // fills studentsData (unfiltered — B4 fix)
     let list = studentsData.slice();
     if(currentUser.role === "incharge"){
       list = list.filter(s=> isInchargeForClass(s.department, s.year, s.section));
@@ -1042,7 +1076,9 @@ async function submitStudentLeaveRequest(){
       const usersSnap = await db.collection("users").get();
       const targets = new Set();
       usersSnap.docs.map(d=>d.data()).forEach(u=>{
-        if(u.role === "hod") targets.add(u.username);
+        // Admin also gets notified — otherwise, with no HOD/Incharge user
+        // created yet, the request would notify nobody (M1 fix).
+        if(u.role === "hod" || u.role === "admin") targets.add(u.username);
         if(u.role === "incharge" && u.department === s.department && (!u.year || u.year === s.year) && (!u.section || !s.section || u.section === s.section)) targets.add(u.username);
       });
       for(const to of targets){
@@ -1098,11 +1134,18 @@ async function decideStudentLeaveRequest(leaveId, decision){
     await db.collection("studentLeaveRequests").doc(leaveId).update({
       status: decision, decidedBy: currentUser.username, decidedAt: new Date().toISOString()
     });
+    // Only notify when submittedBy is a real login username. Student-app
+    // applicants submit with their Register Number, which no login matches,
+    // so notifying it would create an orphan nobody ever sees (M2 fix) —
+    // those students see the decision in the student app instead.
     if(leave.submittedBy && leave.submittedBy !== currentUser.username){
-      await addNotification(leave.submittedBy, "student_leave_decision",
-        "Student Leave " + decision,
-        `${leave.studentName} (${leave.roll}) ${leave.date} leave request ${decision} aachu (${decision==="Accepted" ? "✅" : "❌"}) — ${currentUser.username}.`,
-        leaveId);
+      const uSnap = await db.collection("users").where("username","==",leave.submittedBy).limit(1).get();
+      if(!uSnap.empty){
+        await addNotification(leave.submittedBy, "student_leave_decision",
+          "Student Leave " + decision,
+          `${leave.studentName} (${leave.roll}) ${leave.date} leave request ${decision} aachu (${decision==="Accepted" ? "✅" : "❌"}) — ${currentUser.username}.`,
+          leaveId);
+      }
     }
     toast(`Student leave ${decision} ✅`);
     await loadStudentLeaveRequests();
@@ -1172,6 +1215,11 @@ async function saveTimetableEntry(){
       createdAt: new Date().toISOString()
     };
     if(!entry.department || !entry.year || !entry.subject){ alert("Department, Year, Subject required"); return; }
+    const dupSnap = await db.collection("timetable")
+      .where("staffUsername","==",currentUser.username)
+      .where("dayOfWeek","==",entry.dayOfWeek)
+      .where("period","==",entry.period).get();
+    if(!dupSnap.empty){ alert("Andha day + period ku already oru entry iruku — delete panni thirumba try pannunga"); return; }
     await db.collection("timetable").add(entry);
     toast("Timetable entry saved ✅");
     $("ttSection").value=""; $("ttSubject").value="";
@@ -1399,7 +1447,11 @@ async function confirmPdfTimetable(){
     if(incomplete.length > 0){ alert("Ella code kum Department & Year select pannunga: " + incomplete.join(", ")); return; }
 
     toast("Timetable save aagudhu...");
+    // Remove this staff member's old timetable first, so re-uploading the
+    // same PDF never creates duplicate entries / duplicate alarms (M3 fix).
+    const oldSnap = await db.collection("timetable").where("staffUsername","==",currentUser.username).get();
     const batch = db.batch();
+    oldSnap.docs.forEach(d=> batch.delete(d.ref));
     usedCodes.forEach(code=>{
       const leg = pdfCodeLegendDraft[code];
       const ref = db.collection("classCodeLegend").doc(code.toUpperCase());
@@ -1467,6 +1519,7 @@ async function initStaffNotifications(){
     }catch(e){ /* ignore — in-app notifications still work */ }
     snap.docs.forEach(d=>{
       const entry = { id: d.id, ...d.data() };
+      if(!entry.startTime || String(entry.startTime).indexOf(":") === -1) return; // one bad doc must not kill the rest (m3 fix)
       const [h,m] = entry.startTime.split(":").map(Number);
       const startAt = new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, m, 0);
       const fireAt = new Date(startAt.getTime() - 5*60000); // 5 min before period
@@ -1502,8 +1555,7 @@ function fireClassNotification(entry){
   try{
     if(window.AndroidBridge && AndroidBridge.showNotification) AndroidBridge.showNotification("Go to Class 📚", msg);
   }catch(e){ /* ignore — in-app alert above still shows */ }
-  try{ db.collection("notification_log").add({ timetableId: entry.id, staffUsername: currentUser.username, message: msg, firedAt: new Date().toISOString() }); }
-  catch(e){ /* non-critical */ }
+  db.collection("notification_log").add({ timetableId: entry.id, staffUsername: currentUser.username, message: msg, firedAt: new Date().toISOString() }).catch(()=>{ /* non-critical */ });
 }
 
 function dismissClassAlert(){
@@ -1511,16 +1563,25 @@ function dismissClassAlert(){
   pendingClassAlert = null;
 }
 
-function goToClassFromAlert(){
+async function goToClassFromAlert(){
   if(!pendingClassAlert) return;
   const entry = pendingClassAlert;
   $("classAlert").classList.add("hidden");
   showPage("attendance");
   lockDeptYear("aDept","aYear");
   $("aDate").value = getAttendanceDateStr();
-  $("aSubject").value = entry.subject;
+  // Set Dept/Year FIRST, then populate the subject dropdown from Firestore,
+  // then pick the subject — setting .value before the options exist never sticks (B2 fix).
   $("aDept").value = entry.department;
   $("aYear").value = entry.year;
+  await loadSubjectOptions();
+  $("aSubject").value = entry.subject;
+  if(!$("aSubject").value){
+    // Special periods (PT/Library) are stored without the 🔁 prefix;
+    // match by visible text as a fallback.
+    const opt = [...$("aSubject").options].find(o=>o.text.replace("🔁 ","").trim() === String(entry.subject).trim());
+    if(opt) $("aSubject").value = opt.value;
+  }
   document.querySelectorAll("#periodChecks input").forEach(c=>{ c.checked = (c.value === entry.period); });
   checkPeriodLocks();
   loadAttendanceStudents();

@@ -196,21 +196,21 @@
         <div class="card">
           <h2>Subject-wise Attendance</h2>
           <div class="grid">
-            <input id="aDate" type="date" onchange="checkPeriodLocks()"/>
-            <select id="aSemester" onchange="loadSubjectOptions(); checkPeriodLocks()">
+            <input id="aDate" type="date" onchange="clearAttendanceList(); checkPeriodLocks()"/>
+            <select id="aSemester" onchange="clearAttendanceList(); loadSubjectOptions(); checkPeriodLocks()">
               <option value="Odd">Odd Semester</option>
               <option value="Even">Even Semester</option>
             </select>
-            <select id="aSubject" onchange="checkPeriodLocks()">
+            <select id="aSubject" onchange="clearAttendanceList(); checkPeriodLocks()">
               <option value="">Select Subject</option>
             </select>
-            <select id="aDept" onchange="loadSubjectOptions(); checkPeriodLocks()">
+            <select id="aDept" onchange="clearAttendanceList(); loadSubjectOptions(); checkPeriodLocks()">
               <option value="">Select Department</option>
               <option>Computer Science</option><option>BCA</option><option>B.Com</option>
               <option>BBA</option><option>Mathematics</option><option>English</option><option>Bio Tech</option><option>M.com</option><option>Hoteal Management</option>
             
             </select>
-            <select id="aYear" onchange="loadSubjectOptions(); checkPeriodLocks()">
+            <select id="aYear" onchange="clearAttendanceList(); loadSubjectOptions(); checkPeriodLocks()">
               <option value="">Select Year</option>
               <option>I Year</option><option>II Year</option><option>III Year</option>
             </select>

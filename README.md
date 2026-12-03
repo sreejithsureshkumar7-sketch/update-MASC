@@ -273,3 +273,22 @@ rules and logins private, and do not share staff or admin passwords.
   release with full v1 + v2 + v3 signatures under the same key, so
   Play Protect sees a correctly signed release build. No app
   changes in this version.
+- **v1.11** — Bug fixes from the Dec 3 test: "Go to Class" from a
+  class alert now works (subject list loads first, PT/Library
+  periods match); changing Dept / Year / Subject / Date clears the
+  loaded attendance rows and Save refuses stale rows, so attendance
+  can no longer be saved under the wrong class; Students-page
+  filters no longer hide students in Attendance / Student Leave;
+  student leave requests now also notify the Admin (so they are
+  never lost when no HOD / Incharge exists yet); leave decisions no
+  longer create orphan notifications for student-app applicants;
+  PDF timetable re-upload replaces the old timetable instead of
+  duplicating it (and manual entries block same day + period
+  duplicates); Staff and CR can now open the Notifications page;
+  Dashboard charts no longer crash the page when offline; one bad
+  timetable entry no longer kills all class alarms; SMS / WhatsApp
+  buttons work for names with an apostrophe; only Admin / HOD can
+  create or delete logins; report downloads work even when the
+  report has 0 students. Student app: "Today's timetable" now shows
+  only today's classes, "Period Period 1" is fixed, and its
+  notification bridge matches the Madha APK.
