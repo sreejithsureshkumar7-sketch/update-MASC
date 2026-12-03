@@ -4,7 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Madha Attendance</title>
-  <meta name="theme-color" content="#2563eb"/>
+  <meta name="theme-color" content="#4f46e5"/>
   <link rel="manifest" href="manifest.json"/>
   <link rel="apple-touch-icon" href="icon-192.png"/>
   <link rel="stylesheet" href="style.css"/>
@@ -32,12 +32,13 @@
     <div class="login-card">
       <div class="brand">🎓</div>
       <h1>Madha Attendance</h1>
-      <p>Admin / Staff / CR / HOD login</p>
+      <p>Admin / Staff / CR / HOD / Class Incharge login</p>
       <select id="loginRole">
         <option value="admin">Admin</option>
         <option value="staff">Staff</option>
         <option value="cr">CR</option>
         <option value="hod">HOD</option>
+        <option value="incharge">Class Incharge</option>
       </select>
       <input id="loginUsername" placeholder="Username" autocomplete="off"/>
       <div class="password-field-wrapper" style="position:relative;">
@@ -61,7 +62,8 @@
       <button id="navTimetable" onclick="showPage('timetable')">Timetable</button>
       <button id="navAlumni" onclick="showPage('alumni')">Passed Out</button>
       <button id="navSubjects" onclick="showPage('subjects')">Subjects</button>
-      <button id="navLeave" onclick="showPage('leave')">Leave</button>
+      <button id="navLeave" onclick="showPage('leave')">Staff Leave</button>
+      <button id="navStudentLeave" onclick="showPage('studentLeave')">Student Leave</button>
       <button id="usersNavBtn" class="hidden" onclick="showPage('users')">Manage Users</button>
       <button id="navSettings" onclick="showPage('settings')">Firebase Check</button>
       <button onclick="logout()">Logout</button>
@@ -125,6 +127,7 @@
             <input id="sParentPhone" placeholder="Parent Phone with country code e.g. 919876543210"/>
             <input id="sEmail" placeholder="Email"/>
             <input id="sAddress" placeholder="Address"/>
+            <label class="field-label">Date of Birth<input id="sDob" type="date"/></label>
             <input id="sPhoto" type="file" accept="image/*"/>
           </div>
           <button onclick="saveStudent()">Save Student to Firebase</button>
@@ -147,7 +150,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Photo</th><th>Name</th><th>Roll</th><th>Dept</th><th>Year</th><th>Parent</th><th>Notify</th><th id="editColHeader" class="hidden">Edit</th></tr></thead>
+              <thead><tr><th>Photo</th><th>Name</th><th>Roll</th><th>Dept</th><th>Year</th><th>DOB</th><th>Parent</th><th>Notify</th><th id="editColHeader" class="hidden">Edit</th></tr></thead>
               <tbody id="studentTable"></tbody>
             </table>
           </div>
@@ -179,6 +182,7 @@
             <input id="eParentPhone" placeholder="Parent Phone with country code"/>
             <input id="eEmail" placeholder="Email"/>
             <input id="eAddress" placeholder="Address"/>
+            <label class="field-label">Date of Birth<input id="eDob" type="date"/></label>
             <input id="ePhoto" type="file" accept="image/*"/>
           </div>
           <div class="class-alert-btns">
@@ -390,7 +394,7 @@
 
       <div id="leave" class="page hidden">
         <div class="card">
-          <h2>Apply Leave</h2>
+          <h2>Apply Staff Leave</h2>
           <p>Unga andha date-ku class irundha, ovvoru period-kum substitute staff select pannanum, appo thaan leave apply aagum. Exam day na, substitute thevai illa.</p>
           <div class="grid">
             <input id="leaveDate" type="date" onchange="loadLeavePeriodsForDate()"/>
@@ -401,7 +405,7 @@
           <button onclick="submitLeaveRequest()">Submit Leave Request</button>
         </div>
         <div class="card">
-          <h2>My Leave Requests</h2>
+          <h2>My Staff Leave Requests</h2>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Date</th><th>Reason</th><th>Exam Day</th><th>Periods Covered</th><th>Status</th></tr></thead>
@@ -420,14 +424,39 @@
         </div>
       </div>
 
+      <div id="studentLeave" class="page hidden">
+        <div class="card">
+          <h2>Student Leave Request</h2>
+          <p>Student ku leave apply panna — student ah select panni, date + reason podunga. Student leave request Class Incharge / HOD / Admin ku pogum, avanga Accept / Reject pannuvanga.</p>
+          <div class="grid">
+            <select id="slStudent"><option value="">Select Student</option></select>
+            <input id="slDate" type="date"/>
+            <input id="slReason" placeholder="Reason for leave" style="grid-column:span 2"/>
+          </div>
+          <button onclick="submitStudentLeaveRequest()">Submit Student Leave Request</button>
+        </div>
+        <div class="card">
+          <h2>Student Leave Requests</h2>
+          <p id="slListNote"></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Student</th><th>Roll</th><th>Class</th><th>Date</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="studentLeaveTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <div id="users" class="page hidden">
         <div class="card">
-          <h2>Create Staff / CR / HOD Login</h2>
+          <h2>Create Staff / CR / HOD / Class Incharge Login</h2>
+          <p>Class Incharge ku Department + Year + Section (optional) select pannunga — antha class oda student leave requests mattum thaan avangalukku kattum.</p>
           <div class="grid">
             <select id="uRole">
               <option value="staff">Staff</option>
               <option value="cr">CR</option>
               <option value="hod">HOD</option>
+              <option value="incharge">Class Incharge</option>
             </select>
             <input id="uUsername" placeholder="Username"/>
             <input id="uPassword" type="password" placeholder="Password"/>
@@ -441,6 +470,7 @@
               <option value="">All Years</option>
               <option>I Year</option><option>II Year</option><option>III Year</option>
             </select>
+            <input id="uSection" placeholder="Section (Class Incharge ku)"/>
           </div>
           <button onclick="saveUser()">Create Login</button>
         </div>
@@ -448,7 +478,7 @@
           <h2>Existing Logins</h2>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Username</th><th>Role</th><th>Department</th><th>Year</th><th>Action</th></tr></thead>
+              <thead><tr><th>Username</th><th>Role</th><th>Department</th><th>Year</th><th>Section</th><th>Action</th></tr></thead>
               <tbody id="userTable"></tbody>
             </table>
           </div>

@@ -91,7 +91,7 @@ async function login(){
       .limit(1).get();
     if(snap.empty){ alert("Wrong username or password"); return; }
     const u = snap.docs[0].data();
-    currentUser = { role, username, department:u.department || "", year:u.year || "" };
+    currentUser = { role, username, department:u.department || "", year:u.year || "", section:u.section || "" };
     rememberLogin(role, username, password);
     enterApp();
   }catch(err){ alert("Login error: " + err.message); console.error(err); }
@@ -135,7 +135,7 @@ function enterApp(){
   $("loginPage").classList.add("hidden");
   $("appPage").classList.remove("hidden");
   $("currentUser").innerText = currentUser.role.toUpperCase() + " - " + currentUser.username +
-    (currentUser.department ? ` (${currentUser.department}${currentUser.year ? ", "+currentUser.year : ""})` : "");
+    (currentUser.department ? ` (${currentUser.department}${currentUser.year ? ", "+currentUser.year : ""}${currentUser.section ? ", Sec "+currentUser.section : ""})` : "");
   applyRoleAccess();
   loadCurrentSemesterSetting();
   if(currentUser.role === "admin" || currentUser.role === "hod") checkAndRunPromotion();
@@ -168,13 +168,14 @@ async function saveCurrentSemester(){
 function applyRoleAccess(){
   const role = currentUser.role;
   const access = {
-    admin:  { navDashboard:1, navStudents:1, navAttendance:1, navReports:1, navNotifications:1, navTimetable:1, navAlumni:1, navSubjects:1, navLeave:1, navSettings:1, usersNavBtn:1, landing:"dashboard" },
-    hod:    { navDashboard:1, navStudents:1, navAttendance:1, navReports:1, navNotifications:1, navTimetable:1, navAlumni:1, navSubjects:1, navLeave:1, navSettings:1, usersNavBtn:0, landing:"dashboard" },
-    staff:  { navDashboard:0, navStudents:0, navAttendance:1, navReports:0, navNotifications:0, navTimetable:1, navAlumni:0, navSubjects:0, navLeave:1, navSettings:0, usersNavBtn:0, landing:"attendance" },
-    cr:     { navDashboard:0, navStudents:1, navAttendance:0, navReports:0, navNotifications:0, navTimetable:0, navAlumni:0, navSubjects:0, navLeave:0, navSettings:0, usersNavBtn:0, landing:"students" }
+    admin:    { navDashboard:1, navStudents:1, navAttendance:1, navReports:1, navNotifications:1, navTimetable:1, navAlumni:1, navSubjects:1, navLeave:1, navStudentLeave:1, navSettings:1, usersNavBtn:1, landing:"dashboard" },
+    hod:      { navDashboard:1, navStudents:1, navAttendance:1, navReports:1, navNotifications:1, navTimetable:1, navAlumni:1, navSubjects:1, navLeave:1, navStudentLeave:1, navSettings:1, usersNavBtn:0, landing:"dashboard" },
+    staff:    { navDashboard:0, navStudents:0, navAttendance:1, navReports:0, navNotifications:0, navTimetable:1, navAlumni:0, navSubjects:0, navLeave:1, navStudentLeave:1, navSettings:0, usersNavBtn:0, landing:"attendance" },
+    cr:       { navDashboard:0, navStudents:1, navAttendance:0, navReports:0, navNotifications:0, navTimetable:0, navAlumni:0, navSubjects:0, navLeave:0, navStudentLeave:1, navSettings:0, usersNavBtn:0, landing:"students" },
+    incharge: { navDashboard:0, navStudents:1, navAttendance:0, navReports:0, navNotifications:1, navTimetable:0, navAlumni:0, navSubjects:0, navLeave:0, navStudentLeave:1, navSettings:0, usersNavBtn:0, landing:"studentLeave" }
   };
   const rules = access[role] || access.staff;
-  ["navDashboard","navStudents","navAttendance","navReports","navNotifications","navTimetable","navAlumni","navSubjects","navLeave","navSettings","usersNavBtn"].forEach(id=>{
+  ["navDashboard","navStudents","navAttendance","navReports","navNotifications","navTimetable","navAlumni","navSubjects","navLeave","navStudentLeave","navSettings","usersNavBtn"].forEach(id=>{
     $(id).classList.toggle("hidden", !rules[id]);
   });
   showPage(rules.landing);
@@ -201,6 +202,7 @@ function showPage(page){
   if(page==="alumni") loadAlumni();
   if(page==="subjects") loadSubjects();
   if(page==="leave") initLeavePage();
+  if(page==="studentLeave") initStudentLeavePage();
   if(page==="notifications") loadNotifications();
 }
 
@@ -211,7 +213,7 @@ async function saveStudent(){
     const student = {
       name:$("sName").value.trim(), roll:$("sRoll").value.trim(), regNo:$("sReg").value.trim(),
       department:$("sDept").value, year:$("sYear").value, section:$("sSection").value.trim(),
-      gender:$("sGender").value,
+      gender:$("sGender").value, dob:$("sDob").value,
       phone:$("sPhone").value.trim(), parentPhone:$("sParentPhone").value.trim(),
       email:$("sEmail").value.trim(), address:$("sAddress").value.trim(),
       createdAt:new Date().toISOString(), week:getWeekKey(new Date()),
@@ -251,7 +253,7 @@ async function loadStudents(){
     $("studentTable").innerHTML = students.map(s=>`
       <tr>
         <td>${s.photoURL ? `<img class="avatar" src="${s.photoURL}"/>` : "👤"}</td>
-        <td>${s.name}</td><td>${s.roll}</td><td>${s.department}</td><td>${s.year}</td><td>${s.parentPhone}</td>
+        <td>${s.name}</td><td>${s.roll}</td><td>${s.department}</td><td>${s.year}</td><td>${s.dob || "-"}</td><td>${s.parentPhone}</td>
         <td><button class="sms" onclick="sendSMS('${s.parentPhone}','${s.name}')">SMS</button>
         <button class="wa" onclick="sendWhatsApp('${s.parentPhone}','${s.name}')">WhatsApp</button></td>
         ${canEdit ? `<td><button onclick="editStudent('${s.id}')">Edit</button></td>` : ""}
@@ -289,7 +291,7 @@ function editStudent(id){
   editingStudentId = id;
   $("eName").value = s.name || ""; $("eRoll").value = s.roll || ""; $("eReg").value = s.regNo || "";
   $("eDept").value = s.department || ""; $("eYear").value = s.year || ""; $("eGender").value = s.gender || "";
-  $("eSection").value = s.section || ""; $("ePhone").value = s.phone || ""; $("eParentPhone").value = s.parentPhone || "";
+  $("eSection").value = s.section || ""; $("eDob").value = s.dob || ""; $("ePhone").value = s.phone || ""; $("eParentPhone").value = s.parentPhone || "";
   $("eEmail").value = s.email || ""; $("eAddress").value = s.address || ""; $("ePhoto").value = "";
   $("editStudentModal").classList.remove("hidden");
 }
@@ -308,6 +310,7 @@ async function saveStudentEdit(){
     const updated = {
       name: $("eName").value.trim(), roll: $("eRoll").value.trim(), regNo: $("eReg").value.trim(),
       department: $("eDept").value, year: $("eYear").value, gender: $("eGender").value,
+      dob: $("eDob").value,
       section: $("eSection").value.trim(), phone: $("ePhone").value.trim(),
       parentPhone: $("eParentPhone").value.trim(), email: $("eEmail").value.trim(), address: $("eAddress").value.trim()
     };
@@ -540,13 +543,14 @@ async function firebaseCheck(){
 async function saveUser(){
   try{
     const role = $("uRole").value, username = $("uUsername").value.trim(), password = $("uPassword").value.trim();
-    const department = $("uDept").value, year = $("uYear").value;
+    const department = $("uDept").value, year = $("uYear").value, section = $("uSection").value.trim();
     if(!username || !password || !department){ alert("Username, Password, Department required"); return; }
+    if(role === "incharge" && !year){ alert("Class Incharge ku Year um select pannanum (entha class ku incharge nu)"); return; }
     const existing = await db.collection("users").where("username","==",username).limit(1).get();
     if(!existing.empty){ alert("Username already exists"); return; }
-    await db.collection("users").add({ role, username, password, department, year, createdAt:new Date().toISOString() });
+    await db.collection("users").add({ role, username, password, department, year, section, createdAt:new Date().toISOString() });
     toast("Login created ✅");
-    $("uUsername").value=""; $("uPassword").value=""; $("uDept").value=""; $("uYear").value="";
+    $("uUsername").value=""; $("uPassword").value=""; $("uDept").value=""; $("uYear").value=""; $("uSection").value="";
     loadUsers();
   }catch(err){ alert("Create login error: " + err.message); console.error(err); }
 }
@@ -556,7 +560,7 @@ async function loadUsers(){
     const snap = await db.collection("users").orderBy("createdAt","desc").get();
     const users = snap.docs.map(d=>({id:d.id,...d.data()}));
     $("userTable").innerHTML = users.map(u=>`
-      <tr><td>${u.username}</td><td>${u.role.toUpperCase()}</td><td>${u.department}</td><td>${u.year||"All"}</td>
+      <tr><td>${u.username}</td><td>${u.role.toUpperCase()}</td><td>${u.department}</td><td>${u.year||"All"}</td><td>${u.section||"-"}</td>
       <td><button onclick="deleteUser('${u.id}')">Delete</button></td></tr>`).join("");
   }catch(err){ alert("Load logins error: " + err.message); console.error(err); }
 }
@@ -882,6 +886,128 @@ async function decideLeaveRequest(leaveId, decision){
     await loadMyLeaveRequests();
     await loadAllLeaveRequests();
   }catch(err){ alert("Leave decision error: " + err.message); console.error(err); }
+}
+
+// ==========================================================
+// STUDENT LEAVE REQUESTS (Firestore collection "studentLeaveRequests")
+// Separate from Staff Leave. Any logged-in user can apply for a student;
+// Admin / HOD see all, Class Incharge sees only their own class,
+// Staff / CR see only the requests they submitted.
+// ==========================================================
+let studentLeaveOptionsData = [];
+
+function isInchargeForClass(department, year, section){
+  if(currentUser.role !== "incharge") return false;
+  if(currentUser.department && currentUser.department !== "ALL" && currentUser.department !== department) return false;
+  if(currentUser.year && currentUser.year !== year) return false;
+  if(currentUser.section && section && currentUser.section !== section) return false;
+  return true;
+}
+
+async function initStudentLeavePage(){
+  if(!$("slDate").value) $("slDate").value = getAttendanceDateStr();
+  await loadStudentLeaveOptions();
+  await loadStudentLeaveRequests();
+}
+
+async function loadStudentLeaveOptions(){
+  try{
+    await loadStudents(); // fills studentsData
+    let list = studentsData.slice();
+    if(currentUser.role === "incharge"){
+      list = list.filter(s=> isInchargeForClass(s.department, s.year, s.section));
+    }
+    studentLeaveOptionsData = list;
+    $("slStudent").innerHTML = `<option value="">Select Student</option>` +
+      list.map(s=>`<option value="${s.id}">${s.name} (${s.roll}) — ${s.year} ${s.department}${s.section ? " "+s.section : ""}</option>`).join("");
+  }catch(err){ console.error("loadStudentLeaveOptions error:", err); }
+}
+
+async function submitStudentLeaveRequest(){
+  try{
+    const studentId = $("slStudent").value;
+    const date = $("slDate").value, reason = $("slReason").value.trim();
+    if(!studentId){ alert("Student select pannunga"); return; }
+    if(!date){ alert("Date select pannunga"); return; }
+    if(!reason){ alert("Reason podunga"); return; }
+    const s = studentLeaveOptionsData.find(x=>x.id===studentId);
+    if(!s){ alert("Student data kidaikala, page refresh pannunga"); return; }
+    const ref = await db.collection("studentLeaveRequests").add({
+      studentId, studentName: s.name, roll: s.roll,
+      department: s.department, year: s.year, section: s.section || "",
+      date, reason, status: "Pending", decidedBy: "", decidedAt: "",
+      submittedBy: currentUser.username, createdAt: new Date().toISOString()
+    });
+    // Notify the class incharge(s) for this class + HOD, so they can decide.
+    try{
+      const usersSnap = await db.collection("users").get();
+      const targets = new Set();
+      usersSnap.docs.map(d=>d.data()).forEach(u=>{
+        if(u.role === "hod") targets.add(u.username);
+        if(u.role === "incharge" && u.department === s.department && (!u.year || u.year === s.year) && (!u.section || !s.section || u.section === s.section)) targets.add(u.username);
+      });
+      for(const to of targets){
+        if(to === currentUser.username) continue;
+        await addNotification(to, "student_leave_request",
+          "Student Leave Request",
+          `${s.name} (${s.roll}) — ${s.year} ${s.department} — ${date} (${reason}). Accept / Reject pannunga.`,
+          ref.id);
+      }
+    }catch(e){ console.error("Student leave notification error:", e); }
+    toast("Student leave request saved ✅ — Pending");
+    $("slReason").value = "";
+    await loadStudentLeaveRequests();
+  }catch(err){ alert("Student leave submit error: " + err.message); console.error(err); }
+}
+
+async function loadStudentLeaveRequests(){
+  try{
+    const snap = await db.collection("studentLeaveRequests").get();
+    let requests = snap.docs.map(d=>({id:d.id, ...d.data()}))
+      .sort((a,b)=> (b.date||"").localeCompare(a.date||""));
+    const role = currentUser.role;
+    let note = "";
+    if(role === "admin" || role === "hod"){
+      note = "Ella student leave requests um inga varum.";
+    } else if(role === "incharge"){
+      requests = requests.filter(r=> isInchargeForClass(r.department, r.year, r.section));
+      note = `Unga class (${currentUser.department}, ${currentUser.year}${currentUser.section ? ", Sec "+currentUser.section : ""}) oda student leave requests mattum thaan inga varum.`;
+    } else {
+      requests = requests.filter(r=> r.submittedBy === currentUser.username);
+      note = "Neenga submit panna student leave requests mattum thaan inga varum.";
+    }
+    if($("slListNote")) $("slListNote").innerText = note;
+    const canDecide = role === "admin" || role === "hod" || role === "incharge";
+    $("studentLeaveTable").innerHTML = requests.map(r=>`
+      <tr><td>${r.studentName}</td><td>${r.roll}</td><td>${r.year} ${r.department}${r.section ? " "+r.section : ""}</td>
+      <td>${r.date}</td><td>${r.reason}</td>
+      <td><span class="status-badge status-${(r.status||"Pending").toLowerCase()}">${r.status||"Pending"}</span></td>
+      <td>${canDecide && (r.status||"Pending")==="Pending"
+        ? `<button class="att-btn att-present selected" onclick="decideStudentLeaveRequest('${r.id}','Accepted')">✅ Accept</button>
+           <button class="att-btn att-absent selected" onclick="decideStudentLeaveRequest('${r.id}','Rejected')">❌ Reject</button>`
+        : `<small>${r.decidedBy ? "by " + r.decidedBy : ""}</small>`}</td></tr>`).join("");
+  }catch(err){ console.error("loadStudentLeaveRequests error:", err); }
+}
+
+// Admin / HOD / Class Incharge: Accept or Reject a student leave request.
+async function decideStudentLeaveRequest(leaveId, decision){
+  try{
+    const doc = await db.collection("studentLeaveRequests").doc(leaveId).get();
+    if(!doc.exists){ alert("Leave request not found"); return; }
+    const leave = doc.data();
+    if((leave.status||"Pending") !== "Pending"){ toast("Already decided: " + leave.status); return; }
+    await db.collection("studentLeaveRequests").doc(leaveId).update({
+      status: decision, decidedBy: currentUser.username, decidedAt: new Date().toISOString()
+    });
+    if(leave.submittedBy && leave.submittedBy !== currentUser.username){
+      await addNotification(leave.submittedBy, "student_leave_decision",
+        "Student Leave " + decision,
+        `${leave.studentName} (${leave.roll}) ${leave.date} leave request ${decision} aachu (${decision==="Accepted" ? "✅" : "❌"}) — ${currentUser.username}.`,
+        leaveId);
+    }
+    toast(`Student leave ${decision} ✅`);
+    await loadStudentLeaveRequests();
+  }catch(err){ alert("Student leave decision error: " + err.message); console.error(err); }
 }
 
 // ==========================================================

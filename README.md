@@ -8,8 +8,8 @@ Firestore and Firebase Storage.
 ## What this app does
 
 - Keeps a list of students with name, roll number, register number,
-  department, year, section, gender, phone, parent phone, email, address
-  and photo.
+  department, year, section, gender, date of birth, phone, parent phone,
+  email, address and photo.
 - Takes attendance per subject, department, year and period (Period 1–5).
 - Shows daily, weekly and monthly attendance on a dashboard with charts.
 - Generates reports with present / absent counts and percentages, and
@@ -31,7 +31,8 @@ Login with a role, username and password.
 | Admin | Everything: dashboard, students, attendance, reports, notifications, timetable, alumni, subjects, leave, Firebase check, manage users |
 | HOD | Dashboard, students, attendance, reports, notifications, timetable, alumni, subjects, leave, Firebase check. Can edit students and decide leave requests |
 | Staff | Attendance, timetable and leave only. Gets class notifications |
-| CR | Students list only |
+| CR | Students list and student leave only |
+| Class Incharge | Students list, notifications and student leave only — sees only their own class's student leave requests, and can Accept / Reject them |
 
 Staff, CR and HOD logins are created by an Admin in **Manage Users**.
 Staff / CR / HOD logins are remembered on the same device after the first
@@ -92,15 +93,40 @@ per-department chart.
 
 ## Leave requests
 
-1. Open **Leave**, pick a date and write a reason.
+Leave is split into two separate options: **Staff Leave** and
+**Student Leave**.
+
+### Staff Leave
+
+1. Open **Staff Leave**, pick a date and write a reason.
 2. If you have classes that day, pick a substitute staff member for
    every period. You can also type another person's name under "Others".
 3. Tick **Exam Day** if it is an exam day — then no substitute is needed.
 4. Tap **Submit Leave Request**. The request starts as **Pending**.
 5. HOD / Admin see all staff leave requests and tap **✅ Accept** or
    **❌ Reject**. The staff member who applied is notified of the decision.
-6. **My Leave Requests** shows your own requests with their status:
+6. **My Staff Leave Requests** shows your own requests with their status:
    Pending, Accepted or Rejected.
+
+### Student Leave
+
+1. Open **Student Leave**, select the student, pick a date and write a
+   reason, then tap **Submit Student Leave Request**.
+2. The request goes to that class's Class Incharge and to the HOD, who
+   are notified in the app.
+3. The Class Incharge sees **only their own class's** student leave
+   requests. Admin / HOD see all of them. Staff / CR see only the
+   requests they submitted themselves.
+4. The Class Incharge / HOD / Admin tap **✅ Accept** or **❌ Reject**.
+   The person who submitted the request is notified of the decision.
+
+### Class Incharge
+
+A Class Incharge is created by an Admin in **Manage Users**: pick the
+**Class Incharge** role, give a username and password, and select the
+department, year and section they are in charge of. They log in with
+that username and password, choosing **Class Incharge** on the login
+page, and then see only their class's student leave requests.
 
 ## Notifications
 
@@ -146,7 +172,7 @@ This is a plain HTML / CSS / JavaScript app with no build step.
 The Android app is a WebView wrapper around this same web app.
 
 - Package: `com.madha.attendance`
-- Latest version: **1.2** (versionCode 3)
+- Latest version: **1.3** (versionCode 4)
 - Minimum Android: 10 (API 29), target Android 14 (API 34)
 
 Install the APK on an Android phone, allow installation from unknown
@@ -174,7 +200,8 @@ Firestore collections used:
 | `timetable` | Weekly timetable entries per staff member |
 | `subjects` | Subject master list |
 | `users` | Staff / CR / HOD logins |
-| `leaveRequests` | Leave requests, substitutes, status and decision |
+| `leaveRequests` | Staff leave requests, substitutes, status and decision |
+| `studentLeaveRequests` | Student leave requests, student + class, status and decision |
 | `notifications` | Notifications addressed to one user |
 | `notification_log` | Log of class notifications that were sent |
 
@@ -205,3 +232,7 @@ rules and logins private, and do not share staff or admin passwords.
 - **v1.2** — Notifications work even when the app is closed: class
   alarms are scheduled on the phone, and leave notifications are
   checked every 15 minutes in the background.
+- **v1.3** — New indigo / violet UI design; Date of Birth on student
+  details; Student Leave as a separate option from Staff Leave, with
+  Accept / Reject; new Class Incharge role who sees and decides only
+  their own class's student leave requests.
