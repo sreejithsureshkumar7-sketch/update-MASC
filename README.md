@@ -269,3 +269,7 @@ rules and logins private, and do not share staff or admin passwords.
   .doc, Print / Save PDF) now show the **Register Number** column
   instead of Roll Number. Students without a saved register number
   show their roll number there.
+- **v1.10** — Release signing fix: the APK is now built as a proper
+  release with full v1 + v2 + v3 signatures under the same key, so
+  Play Protect sees a correctly signed release build. No app
+  changes in this version.
