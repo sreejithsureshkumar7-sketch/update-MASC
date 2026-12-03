@@ -108,3 +108,30 @@ button.dismiss{background:#64748b}
   .att-btns .att-btn{flex:0 1 auto}
   #toast{left:auto;right:18px;bottom:18px;top:18px;bottom:auto;text-align:left}
 }
+
+/* ---- Proper report (on screen) ---- */
+.report-actions{display:flex;flex-wrap:wrap;gap:4px}
+.report-actions button{flex:1 1 160px}
+.report-summary{background:#eef2ff;border:1px solid #c7d2fe;border-radius:14px;padding:14px 16px;margin:14px 0}
+.report-summary h3{margin:0 0 6px;color:var(--primary-dark)}
+.report-summary p{margin:4px 0}
+.report-empty{color:#92400e;font-weight:700}
+/* ---- Print / Save PDF: only the clean report, nothing else ---- */
+@media print{
+  body{background:white}
+  .sidebar,.topbar,.filters,.report-actions,#toast,.class-alert,.login-page{display:none!important}
+  .app{display:block}
+  .main{margin:0!important;padding:0!important;width:100%!important}
+  .page{display:block!important}
+  .page.hidden{display:none!important}
+  #reports{display:block!important}
+  .card{box-shadow:none!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important}
+  .card h2{display:none}
+  .report-summary{border:1px solid #999;background:white!important}
+  .table-wrap{overflow:visible}
+  table{font-size:12px;width:100%}
+  th,td{border:1px solid #999;padding:6px}
+  thead{display:table-header-group}
+  tr{page-break-inside:avoid}
+  @page{size:A4;margin:14mm}
+}

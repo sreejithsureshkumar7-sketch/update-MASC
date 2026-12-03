@@ -232,7 +232,7 @@
       </div>
 
       <div id="reports" class="page hidden">
-        <div class="card">
+        <div class="card" id="reportCard">
           <h2>Reports</h2>
           <div class="filters">
             <select id="rDept" onchange="generateReport()">
@@ -250,9 +250,15 @@
               <option value="">All Periods</option>
               <option>Period 1</option><option>Period 2</option><option>Period 3</option><option>Period 4</option><option>Period 5</option>
             </select>
+            <label class="field-label">From Date<input id="rFromDate" type="date" onchange="generateReport()"/></label>
+            <label class="field-label">To Date<input id="rToDate" type="date" onchange="generateReport()"/></label>
           </div>
-          <button onclick="downloadCSV()">Download Excel CSV</button>
-          <button onclick="window.print()">Print / Save PDF</button>
+          <div class="report-actions">
+            <button onclick="downloadCSV()">Download Excel CSV</button>
+            <button onclick="downloadWordReport()">Download Word (.doc)</button>
+            <button onclick="window.print()">Print / Save PDF</button>
+          </div>
+          <div id="reportSummary" class="report-summary"></div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Name</th><th>Roll</th><th>Present</th><th>Absent</th><th>Total</th><th>Percentage</th></tr></thead>

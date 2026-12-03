@@ -177,7 +177,7 @@ This is a plain HTML / CSS / JavaScript app with no build step.
 The Android app is a WebView wrapper around this same web app.
 
 - Package: `com.madha.attendance`
-- Latest version: **1.6** (versionCode 7)
+- Latest version: **1.7** (versionCode 8)
 - Minimum Android: 10 (API 29), target Android 14 (API 34)
 
 Install the APK on an Android phone, allow installation from unknown
@@ -254,3 +254,9 @@ rules and logins private, and do not share staff or admin passwords.
   the Student Phone and Parent Phone fields start with +91, and a
   plain 10-digit number is saved as +919876543210. SMS and WhatsApp
   to parents work with the +91 numbers.
+- **v1.7** — Proper reports: the Reports page shows a title, generated
+  date, applied filters and totals, with From / To date filters, and
+  warns when no attendance records exist. Downloads are proper
+  documents — Excel CSV with title rows, a Word (.doc) report, and
+  Print / Save PDF now prints only the clean report (no menu, filters
+  or buttons).
