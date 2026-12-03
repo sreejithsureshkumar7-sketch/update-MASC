@@ -540,9 +540,10 @@ async function generateReport(){
   if(dept) students = students.filter(s=>s.department===dept);
   if(year) students = students.filter(s=>s.year===year);
   reportRows = students.map(s=>{
-    // Match by studentId, falling back to name + roll, so old attendance
-    // records still count even if the student was re-added with a new ID.
-    let rec = attendance.filter(a=>a.studentId===s.id || ((a.roll||"")===(s.roll||"") && (a.name||"")===(s.name||"")));
+    // Match by studentId, falling back to name + roll / regNo, so old
+    // attendance records still count even if the student was re-added
+    // with a new ID.
+    let rec = attendance.filter(a=>a.studentId===s.id || ((a.roll||"")===(s.roll||"") && (a.name||"")===(s.name||"")) || ((a.regNo||"") && (a.regNo||"")===(s.regNo||"")));
     if(subject) rec = rec.filter(a=>(a.subject||"").toLowerCase().includes(subject));
     if(period) rec = rec.filter(a=>a.period===period);
     if(from) rec = rec.filter(a=>(a.date||"") >= from);
@@ -551,7 +552,7 @@ async function generateReport(){
     const absent = rec.filter(a=>String(a.status||"").toLowerCase()==="absent").length;
     const total = rec.length;
     const percentage = total ? Math.round((present/total)*100) : 0;
-    return {name:s.name, roll:s.roll, present, absent, total, percentage:percentage+"%"};
+    return {name:s.name, roll:s.roll, regNo:s.regNo || s.roll, present, absent, total, percentage:percentage+"%"};
   });
   const totalPresent = reportRows.reduce((n,r)=>n+r.present,0);
   const totalAbsent = reportRows.reduce((n,r)=>n+r.absent,0);
@@ -567,7 +568,7 @@ async function generateReport(){
       ${totalHours === 0 ? "<p class='report-empty'>⚠️ No attendance records found for these filters — attendance has not been marked yet, so every row shows 0. Mark attendance first, then download the report.</p>" : ""}`;
   }
   $("reportTable").innerHTML = reportRows.map(r=>`
-    <tr><td>${r.name}</td><td>${r.roll}</td><td>${r.present}</td><td>${r.absent}</td><td>${r.total}</td><td>${r.percentage}</td></tr>`).join("");
+    <tr><td>${r.name}</td><td>${r.regNo}</td><td>${r.present}</td><td>${r.absent}</td><td>${r.total}</td><td>${r.percentage}</td></tr>`).join("");
 }
 
 function csvCell(v){
@@ -589,8 +590,8 @@ function downloadCSV(){
     [`Generated: ${reportMeta.generatedAt}`],
     [reportFilterText()],
     [],
-    ["Name","Roll","Present","Absent","Total","Percentage"],
-    ...reportRows.map(r=>[r.name, r.roll, r.present, r.absent, r.total, r.percentage]),
+    ["Name","Reg. No.","Present","Absent","Total","Percentage"],
+    ...reportRows.map(r=>[r.name, r.regNo, r.present, r.absent, r.total, r.percentage]),
     [],
     [`Total Students: ${reportRows.length}`]
   ];
@@ -605,7 +606,7 @@ function downloadCSV(){
 // title, filters, summary and table as the on-screen report.
 function downloadWordReport(){
   if(!reportRows.length){ alert("Generate report first"); return; }
-  const rowsHtml = reportRows.map(r=>`<tr><td>${r.name}</td><td>${r.roll}</td><td>${r.present}</td><td>${r.absent}</td><td>${r.total}</td><td>${r.percentage}</td></tr>`).join("");
+  const rowsHtml = reportRows.map(r=>`<tr><td>${r.name}</td><td>${r.regNo}</td><td>${r.present}</td><td>${r.absent}</td><td>${r.total}</td><td>${r.percentage}</td></tr>`).join("");
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Madha Attendance Report</title>
     <style>body{font-family:Arial,sans-serif;color:#111}h1{font-size:20px}h2{font-size:14px;color:#444}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px;text-align:left}th{background:#eef2ff}</style>
     </head><body>
@@ -613,7 +614,7 @@ function downloadWordReport(){
     <p><b>Generated:</b> ${reportMeta.generatedAt}</p>
     <p>${reportFilterText()}</p>
     <p><b>Total Students:</b> ${reportRows.length}</p>
-    <table><thead><tr><th>Name</th><th>Roll</th><th>Present</th><th>Absent</th><th>Total</th><th>Percentage</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+    <table><thead><tr><th>Name</th><th>Reg. No.</th><th>Present</th><th>Absent</th><th>Total</th><th>Percentage</th></tr></thead><tbody>${rowsHtml}</tbody></table>
     </body></html>`;
   const blob = new Blob([html], {type:"application/msword"});
   const a = document.createElement("a");
