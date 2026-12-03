@@ -197,7 +197,7 @@ function showPage(page){
   document.querySelectorAll(".sidebar button").forEach(b=>b.classList.remove("active"));
   if(navForPage[page] && $(navForPage[page])) $(navForPage[page]).classList.add("active");
   if(page==="dashboard") loadDashboard();
-  if(page==="students"){ lockDeptYear("filterDept","filterYear"); lockDeptYear("sDept","sYear"); loadStudents(); }
+  if(page==="students"){ lockDeptYear("filterDept","filterYear"); lockDeptYear("sDept","sYear"); defaultPhoneField("sPhone"); defaultPhoneField("sParentPhone"); loadStudents(); }
   if(page==="attendance"){ lockDeptYear("aDept","aYear"); if($("aSemester")) $("aSemester").value = currentSemesterCache; checkPeriodLocks(); }
   if(page==="reports") generateReport();
   if(page==="settings"){ firebaseCheck(); loadPromotionStatus(); loadCurrentSemesterSetting(); }
@@ -210,6 +210,25 @@ function showPage(page){
   if(page==="notifications") loadNotifications();
 }
 
+// India country code is the default for phone numbers: a 10-digit number
+// becomes +91xxxxxxxxxx, "91xxxxxxxxxxxx" becomes +91xxxxxxxxxx, and a
+// number that already starts with + is kept as it is.
+function normalizePhone(value){
+  let v = String(value || "").trim().replace(/[\s\-()]/g, "");
+  if(!v) return "";
+  if(v.startsWith("+")) return v;
+  if(v.startsWith("91") && v.length === 12) return "+" + v;
+  if(/^\d{10}$/.test(v)) return "+91" + v;
+  return v;
+}
+
+// When a phone field is empty, start it with +91 so the user only types
+// the 10-digit number.
+function defaultPhoneField(id){
+  const el = $(id);
+  if(el && !el.value.trim()) el.value = "+91 ";
+}
+
 async function saveStudent(){
   try{
     const photoFile = $("sPhoto").files[0];
@@ -218,7 +237,7 @@ async function saveStudent(){
       name:$("sName").value.trim(), roll:$("sRoll").value.trim(), regNo:$("sReg").value.trim(),
       department:$("sDept").value, year:$("sYear").value, section:$("sSection").value.trim(),
       gender:$("sGender").value, dob:$("sDob").value,
-      phone:$("sPhone").value.trim(), parentPhone:$("sParentPhone").value.trim(),
+      phone:normalizePhone($("sPhone").value), parentPhone:normalizePhone($("sParentPhone").value),
       email:$("sEmail").value.trim(), address:$("sAddress").value.trim(),
       createdAt:new Date().toISOString(), week:getWeekKey(new Date()),
       month:new Date().toLocaleString("en-US",{month:"short",year:"numeric"})
@@ -295,7 +314,7 @@ function editStudent(id){
   editingStudentId = id;
   $("eName").value = s.name || ""; $("eRoll").value = s.roll || ""; $("eReg").value = s.regNo || "";
   $("eDept").value = s.department || ""; $("eYear").value = s.year || ""; $("eGender").value = s.gender || "";
-  $("eSection").value = s.section || ""; $("eDob").value = s.dob || ""; $("ePhone").value = s.phone || ""; $("eParentPhone").value = s.parentPhone || "";
+  $("eSection").value = s.section || ""; $("eDob").value = s.dob || ""; $("ePhone").value = normalizePhone(s.phone) || "+91 "; $("eParentPhone").value = normalizePhone(s.parentPhone) || "+91 ";
   $("eEmail").value = s.email || ""; $("eAddress").value = s.address || ""; $("ePhoto").value = "";
   $("editStudentModal").classList.remove("hidden");
 }
@@ -315,8 +334,8 @@ async function saveStudentEdit(){
       name: $("eName").value.trim(), roll: $("eRoll").value.trim(), regNo: $("eReg").value.trim(),
       department: $("eDept").value, year: $("eYear").value, gender: $("eGender").value,
       dob: $("eDob").value,
-      section: $("eSection").value.trim(), phone: $("ePhone").value.trim(),
-      parentPhone: $("eParentPhone").value.trim(), email: $("eEmail").value.trim(), address: $("eAddress").value.trim()
+      section: $("eSection").value.trim(), phone: normalizePhone($("ePhone").value),
+      parentPhone: normalizePhone($("eParentPhone").value), email: $("eEmail").value.trim(), address: $("eAddress").value.trim()
     };
     if(!updated.name || !updated.roll || !updated.department || !updated.year || !updated.parentPhone){
       alert("Name, Roll, Department, Year, Parent Phone required"); return;
@@ -530,11 +549,12 @@ function downloadCSV(){
 
 function sendSMS(phone, name){
   const msg = encodeURIComponent(`Dear Parent, ${name} attendance/student details updated in Madha Attendance App.`);
-  window.location.href = `sms:${phone}?body=${msg}`;
+  window.location.href = `sms:${normalizePhone(phone)}?body=${msg}`;
 }
 function sendWhatsApp(phone, name){
   const msg = encodeURIComponent(`Dear Parent, ${name} attendance/student details updated in Madha Attendance App.`);
-  window.open(`https://wa.me/${phone}?text=${msg}`, "_blank");
+  // wa.me needs digits only, e.g. 919876543210 (no + or spaces).
+  window.open(`https://wa.me/${normalizePhone(phone).replace(/\D/g, "")}?text=${msg}`, "_blank");
 }
 
 async function firebaseCheck(){

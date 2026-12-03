@@ -177,7 +177,7 @@ This is a plain HTML / CSS / JavaScript app with no build step.
 The Android app is a WebView wrapper around this same web app.
 
 - Package: `com.madha.attendance`
-- Latest version: **1.5** (versionCode 6)
+- Latest version: **1.6** (versionCode 7)
 - Minimum Android: 10 (API 29), target Android 14 (API 34)
 
 Install the APK on an Android phone, allow installation from unknown
@@ -250,3 +250,7 @@ rules and logins private, and do not share staff or admin passwords.
   top bar stays visible, and attendance buttons are full-width; on
   PC the menu is a left sidebar as before. The current page is
   highlighted in the menu.
+- **v1.6** — Phone numbers default to India's country code **+91**:
+  the Student Phone and Parent Phone fields start with +91, and a
+  plain 10-digit number is saved as +919876543210. SMS and WhatsApp
+  to parents work with the +91 numbers.

@@ -123,8 +123,8 @@
               <option>Male</option><option>Female</option>
             </select>
             <input id="sSection" placeholder="Section"/>
-            <input id="sPhone" placeholder="Student Phone"/>
-            <input id="sParentPhone" placeholder="Parent Phone with country code e.g. 919876543210"/>
+            <input id="sPhone" type="tel" placeholder="Student Phone (+91)" onfocus="defaultPhoneField('sPhone')"/>
+            <input id="sParentPhone" type="tel" placeholder="Parent Phone (+91 98765 43210)" onfocus="defaultPhoneField('sParentPhone')"/>
             <input id="sEmail" placeholder="Email"/>
             <input id="sAddress" placeholder="Address"/>
             <label class="field-label">Date of Birth<input id="sDob" type="date"/></label>
@@ -178,8 +178,8 @@
               <option>Male</option><option>Female</option>
             </select>
             <input id="eSection" placeholder="Section"/>
-            <input id="ePhone" placeholder="Student Phone"/>
-            <input id="eParentPhone" placeholder="Parent Phone with country code"/>
+            <input id="ePhone" type="tel" placeholder="Student Phone (+91)" onfocus="defaultPhoneField('ePhone')"/>
+            <input id="eParentPhone" type="tel" placeholder="Parent Phone (+91 98765 43210)" onfocus="defaultPhoneField('eParentPhone')"/>
             <input id="eEmail" placeholder="Email"/>
             <input id="eAddress" placeholder="Address"/>
             <label class="field-label">Date of Birth<input id="eDob" type="date"/></label>
