@@ -397,7 +397,7 @@ async function loadAttendanceStudents(){
   if(periods.length===0){ alert("Select at least one Period (1 to 5) — already-marked periods are locked, oru puthu period select pannunga"); return; }
   if(list.length===0){ $("attendanceList").innerHTML = "<p>No students found.</p>"; return; }
   $("attendanceList").innerHTML = list.map(s=>`
-    <div class="row-card att-row" data-id="${s.id}" data-name="${s.name}" data-roll="${s.roll}" data-status="Present"><span><b>${s.name}</b> (${s.roll})</span>
+    <div class="row-card att-row" data-id="${s.id}" data-name="${s.name}" data-roll="${s.roll}" data-regno="${s.regNo || ""}" data-status="Present"><span><b>${s.name}</b> (${s.regNo || s.roll})</span>
     <span class="att-btns">
       <button type="button" class="att-btn att-present selected" onclick="setAttendanceStatus(this,'Present')">✅ Present</button>
       <button type="button" class="att-btn att-absent" onclick="setAttendanceStatus(this,'Absent')">❌ Absent</button>
@@ -436,7 +436,7 @@ async function saveAttendance(){
     for(const r of rows){
       for(const period of periods){
         await db.collection("attendance").add({
-          studentId:r.dataset.id, name:r.dataset.name, roll:r.dataset.roll, status:r.dataset.status || "Present",
+          studentId:r.dataset.id, name:r.dataset.name, roll:r.dataset.roll, regNo:r.dataset.regno || "", status:r.dataset.status || "Present",
           date, subject, department, year, period, markedBy: currentUser ? currentUser.username : "admin",
           createdAt:new Date().toISOString(), week:getWeekKey(new Date(date)),
           month:new Date(date).toLocaleString("en-US",{month:"short",year:"numeric"})

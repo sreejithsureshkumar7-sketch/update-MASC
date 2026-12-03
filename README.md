@@ -177,7 +177,7 @@ This is a plain HTML / CSS / JavaScript app with no build step.
 The Android app is a WebView wrapper around this same web app.
 
 - Package: `com.madha.attendance`
-- Latest version: **1.7** (versionCode 8)
+- Latest version: **1.8** (versionCode 9)
 - Minimum Android: 10 (API 29), target Android 14 (API 34)
 
 Install the APK on an Android phone, allow installation from unknown
@@ -260,3 +260,8 @@ rules and logins private, and do not share staff or admin passwords.
   documents — Excel CSV with title rows, a Word (.doc) report, and
   Print / Save PDF now prints only the clean report (no menu, filters
   or buttons).
+- **v1.8** — The Attendance list shows each student's **Register
+  Number** next to their name (e.g. `Ayyanar D (222509250)`) instead
+  of the roll number. If a student has no register number saved, the
+  roll number is shown instead. Attendance records also save the
+  register number now.
