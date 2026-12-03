@@ -980,7 +980,7 @@ async function loadStudentLeaveRequests(){
     const canDecide = role === "admin" || role === "hod" || role === "incharge";
     $("studentLeaveTable").innerHTML = requests.map(r=>`
       <tr><td>${r.studentName}</td><td>${r.roll}</td><td>${r.year} ${r.department}${r.section ? " "+r.section : ""}</td>
-      <td>${r.date}</td><td>${r.reason}</td>
+      <td>${(r.toDate && r.toDate !== r.date) ? r.date + " → " + r.toDate : r.date}</td><td>${r.reason}</td>
       <td><span class="status-badge status-${(r.status||"Pending").toLowerCase()}">${r.status||"Pending"}</span></td>
       <td>${canDecide && (r.status||"Pending")==="Pending"
         ? `<button class="att-btn att-present selected" onclick="decideStudentLeaveRequest('${r.id}','Accepted')">✅ Accept</button>

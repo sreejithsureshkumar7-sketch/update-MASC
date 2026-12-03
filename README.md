@@ -113,7 +113,12 @@ Leave is split into two separate options: **Staff Leave** and
 1. Open **Student Leave**, select the student, pick a date and write a
    reason, then tap **Submit Student Leave Request**.
 2. The request goes to that class's Class Incharge and to the HOD, who
-   are notified in the app.
+   are notified in the app. Students can also apply directly from the
+   separate **Student-Attendance-Check** app — it writes to the same
+   Firestore `studentLeaveRequests` collection, so those requests appear
+   here too and can be Accepted / Rejected here. A From–To range in
+   that app becomes one request per day, and the student sees the
+   Accept / Reject status back in their own app.
 3. The Class Incharge sees **only their own class's** student leave
    requests. Admin / HOD see all of them. Staff / CR see only the
    requests they submitted themselves.
@@ -172,7 +177,7 @@ This is a plain HTML / CSS / JavaScript app with no build step.
 The Android app is a WebView wrapper around this same web app.
 
 - Package: `com.madha.attendance`
-- Latest version: **1.3** (versionCode 4)
+- Latest version: **1.4** (versionCode 5)
 - Minimum Android: 10 (API 29), target Android 14 (API 34)
 
 Install the APK on an Android phone, allow installation from unknown
@@ -236,3 +241,7 @@ rules and logins private, and do not share staff or admin passwords.
   details; Student Leave as a separate option from Staff Leave, with
   Accept / Reject; new Class Incharge role who sees and decides only
   their own class's student leave requests.
+- **v1.4** — Connected to the Student-Attendance-Check app: student
+  leave applied there appears in Student Leave here (multi-day ranges
+  shown as From → To), and the decision is visible back in the
+  student app.
