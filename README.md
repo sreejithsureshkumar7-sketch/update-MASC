@@ -306,3 +306,9 @@ rules and logins private, and do not share staff or admin passwords.
   every 15 minutes and skips the students fetch when no new
   attendance exists; the Madha app caches the students and subjects
   lists for 5 minutes instead of re-fetching them on every page.
+- **v1.14** — Student Leave page: Department + Year dropdowns were
+  added. Until the teacher picks both, the student list stays empty;
+  after picking, only that class's students (and, below, only that
+  class's leave requests) show — no extra data from other
+  departments. Class Incharge logins get their own class
+  pre-selected.

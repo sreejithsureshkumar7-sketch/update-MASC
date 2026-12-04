@@ -435,6 +435,15 @@
           <h2>Student Leave Request</h2>
           <p>Student ku leave apply panna — student ah select panni, date + reason podunga. Student leave request Class Incharge / HOD / Admin ku pogum, avanga Accept / Reject pannuvanga.</p>
           <div class="grid">
+            <select id="slDept" onchange="loadStudentLeaveOptions()">
+              <option value="">Select Department</option>
+              <option>Computer Science</option><option>BCA</option><option>B.Com</option>
+              <option>BBA</option><option>Mathematics</option><option>English</option><option>Bio Tech</option><option>M.com</option><option>Hoteal Management</option>
+            </select>
+            <select id="slYear" onchange="loadStudentLeaveOptions()">
+              <option value="">Select Year</option>
+              <option>I Year</option><option>II Year</option><option>III Year</option>
+            </select>
             <select id="slStudent"><option value="">Select Student</option></select>
             <input id="slDate" type="date"/>
             <input id="slReason" placeholder="Reason for leave" style="grid-column:span 2"/>

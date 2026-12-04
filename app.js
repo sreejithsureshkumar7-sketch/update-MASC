@@ -1098,6 +1098,12 @@ function isInchargeForClass(department, year, section){
 
 async function initStudentLeavePage(){
   if(!$("slDate").value) $("slDate").value = getAttendanceDateStr();
+  // Class Incharge: their class is fixed, so pre-select it — their student
+  // list shows at once. Other roles pick Department + Year first (v1.14).
+  if(currentUser.role === "incharge"){
+    if($("slDept") && currentUser.department) $("slDept").value = currentUser.department;
+    if($("slYear") && currentUser.year) $("slYear").value = currentUser.year;
+  }
   await loadStudentLeaveOptions();
   await loadStudentLeaveRequests();
 }
@@ -1108,6 +1114,24 @@ async function loadStudentLeaveOptions(){
     let list = studentsData.slice();
     if(currentUser.role === "incharge"){
       list = list.filter(s=> isInchargeForClass(s.department, s.year, s.section));
+    }
+    // v1.14: only the Department + Year the teacher picks should show.
+    // Until both are picked, the student list stays empty (no extra data).
+    // Incharge with no class set yet keeps the old behaviour (class filter
+    // above only); "ALL" department means no department filter.
+    const isIncharge = currentUser.role === "incharge";
+    const dept = $("slDept") ? $("slDept").value : "";
+    const year = $("slYear") ? $("slYear").value : "";
+    if(!(isIncharge && !currentUser.department && !currentUser.year)){
+      const effDept = dept || (isIncharge ? currentUser.department : "");
+      const effYear = year || (isIncharge ? currentUser.year : "");
+      if(!effDept || !effYear){
+        studentLeaveOptionsData = [];
+        $("slStudent").innerHTML = `<option value="">Department + Year select pannunga</option>`;
+        return;
+      }
+      if(effDept !== "ALL") list = list.filter(s=> s.department===effDept);
+      list = list.filter(s=> s.year===effYear);
     }
     studentLeaveOptionsData = list;
     $("slStudent").innerHTML = `<option value="">Select Student</option>` +
@@ -1171,6 +1195,13 @@ async function loadStudentLeaveRequests(){
     } else {
       requests = requests.filter(r=> r.submittedBy === currentUser.username);
       note = "Neenga submit panna student leave requests mattum thaan inga varum.";
+    }
+    // v1.14: when the teacher picks a Department + Year above, the list
+    // below shows only that class's requests — no extra data.
+    const slDept = $("slDept") ? $("slDept").value : "";
+    const slYear = $("slYear") ? $("slYear").value : "";
+    if(slDept && slYear){
+      requests = requests.filter(r=> r.department===slDept && r.year===slYear);
     }
     if($("slListNote")) $("slListNote").innerText = note;
     const canDecide = role === "admin" || role === "hod" || role === "incharge";
