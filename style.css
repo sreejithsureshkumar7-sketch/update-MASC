@@ -1,6 +1,8 @@
 /* Madha Attendance — v1.5 UI: mobile-first, easy on phone, sidebar on PC.
    v1.15: buttons are gradient pills (indigo → violet, Option B).
    v1.16: sidebar uses clean line icons, no emojis (Option B).
+   v1.17: period selector is pill tabs + Present/Absent use clean SVG
+   icons, no emojis (Option B).
    Base styles are for mobile (small screens). Desktop rules live in the
    @media (min-width:851px) block at the bottom. */
 *{box-sizing:border-box}
@@ -57,11 +59,14 @@ th{background:#eef2ff;color:var(--primary-dark);position:sticky;top:0}
 pre{background:#020617;color:#d1fae5;padding:16px;border-radius:14px;overflow:auto;min-height:250px;font-size:13px}
 #toast{position:fixed;left:16px;right:16px;bottom:96px;background:#111827;color:white;padding:14px 18px;border-radius:14px;display:none;z-index:99;text-align:center;font-size:15px}
 .period-checks{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
-.period-checks label{background:#eef2ff;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600;font-size:15px;min-height:48px;display:inline-flex;align-items:center}
-.period-checks label.locked{background:#dcfce7;color:#16a34a;cursor:not-allowed;opacity:.85}
+.period-checks label{position:relative;background:#eef2ff;padding:12px 18px;border-radius:999px;cursor:pointer;font-weight:700;font-size:15px;min-height:48px;display:inline-flex;align-items:center;border:2px solid #c7d2fe;color:var(--primary)}
+.period-checks label input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.period-checks label:has(input:checked){background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;border-color:transparent;box-shadow:0 6px 14px rgba(124,58,237,.35)}
+.period-checks label.locked{background:#dcfce7;color:#16a34a;cursor:not-allowed;opacity:.85;border-color:transparent}
 .att-btns{display:flex;gap:8px;flex-wrap:wrap}
 .att-btns .att-btn{flex:1;min-height:54px;font-size:16px}
-.att-btn{padding:12px 18px;border-radius:999px;font-weight:700;background:#eef2ff;color:var(--primary);border:2px solid #c7d2fe;margin:0;box-shadow:none}
+.att-btn{padding:12px 18px;border-radius:999px;font-weight:700;background:#eef2ff;color:var(--primary);border:2px solid #c7d2fe;margin:0;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.att-btn svg{width:17px;height:17px;flex:0 0 auto}
 .att-btn.att-present.selected{background:linear-gradient(135deg,#16a34a,#22c55e);color:white;border-color:transparent;box-shadow:0 6px 14px rgba(22,163,74,.35)}
 .att-btn.att-absent.selected{background:linear-gradient(135deg,#dc2626,#f87171);color:white;border-color:transparent;box-shadow:0 6px 14px rgba(220,38,38,.35)}
 .status-badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700}

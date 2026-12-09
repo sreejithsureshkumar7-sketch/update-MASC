@@ -318,3 +318,8 @@ rules and logins private, and do not share staff or admin passwords.
 - **v1.16** — Sidebar uses clean line icons instead of emojis
   (Option B, picked by Sree): neat SVG icons, dark indigo sidebar,
   active button is a white pill. Names are unchanged.
+- **v1.17** — Attendance page: Period selector is now pill tabs
+  (select panna gradient, Option B picked by Sree); Present/Absent
+  buttons use clean SVG tick/cross icons instead of emojis. Leave
+  Accept/Reject buttons use the same clean icons. Locked periods
+  show "✓ Marked" instead of an emoji.

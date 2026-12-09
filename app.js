@@ -423,7 +423,7 @@ async function checkPeriodLocks(){
       c.disabled = isLocked;
       if(isLocked) c.checked = false;
       if(label) label.classList.toggle("locked", isLocked);
-      if(span) span.innerText = isLocked ? baseText + " ✅ Marked" : baseText;
+      if(span) span.innerText = isLocked ? baseText + " ✓ Marked" : baseText;
     });
   }catch(err){ console.error("checkPeriodLocks error:", err); }
 }
@@ -444,8 +444,8 @@ async function loadAttendanceStudents(){
   $("attendanceList").innerHTML = list.map(s=>`
     <div class="row-card att-row" data-id="${s.id}" data-name="${s.name}" data-roll="${s.roll}" data-regno="${s.regNo || ""}" data-status="Present"><span><b>${s.name}</b> (${s.regNo || s.roll})</span>
     <span class="att-btns">
-      <button type="button" class="att-btn att-present selected" onclick="setAttendanceStatus(this,'Present')">✅ Present</button>
-      <button type="button" class="att-btn att-absent" onclick="setAttendanceStatus(this,'Absent')">❌ Absent</button>
+      <button type="button" class="att-btn att-present selected" onclick="setAttendanceStatus(this,'Present')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg> Present</button>
+      <button type="button" class="att-btn att-absent" onclick="setAttendanceStatus(this,'Absent')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg> Absent</button>
     </span></div>`).join("");
 }
 
@@ -1053,8 +1053,8 @@ async function loadAllLeaveRequests(){
       <td>${(r.coverage||[]).map(c=>`${c.period}→${c.substituteName||c.substituteStaffUsername}`).join(", ") || "-"}</td>
       <td><span class="status-badge status-${(r.status||"Pending").toLowerCase()}">${r.status||"Pending"}</span></td>
       <td>${(r.status||"Pending")==="Pending"
-        ? `<button class="att-btn att-present selected" onclick="decideLeaveRequest('${r.id}','Accepted')">✅ Accept</button>
-           <button class="att-btn att-absent selected" onclick="decideLeaveRequest('${r.id}','Rejected')">❌ Reject</button>`
+        ? `<button class="att-btn att-present selected" onclick="decideLeaveRequest('${r.id}','Accepted')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg> Accept</button>
+           <button class="att-btn att-absent selected" onclick="decideLeaveRequest('${r.id}','Rejected')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg> Reject</button>`
         : `<small>${r.decidedBy ? "by " + r.decidedBy : ""}</small>`}</td></tr>`).join("");
   }catch(err){ console.error("loadAllLeaveRequests error:", err); }
 }
@@ -1210,8 +1210,8 @@ async function loadStudentLeaveRequests(){
       <td>${(r.toDate && r.toDate !== r.date) ? r.date + " → " + r.toDate : r.date}</td><td>${r.reason}</td>
       <td><span class="status-badge status-${(r.status||"Pending").toLowerCase()}">${r.status||"Pending"}</span></td>
       <td>${canDecide && (r.status||"Pending")==="Pending"
-        ? `<button class="att-btn att-present selected" onclick="decideStudentLeaveRequest('${r.id}','Accepted')">✅ Accept</button>
-           <button class="att-btn att-absent selected" onclick="decideStudentLeaveRequest('${r.id}','Rejected')">❌ Reject</button>`
+        ? `<button class="att-btn att-present selected" onclick="decideStudentLeaveRequest('${r.id}','Accepted')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg> Accept</button>
+           <button class="att-btn att-absent selected" onclick="decideStudentLeaveRequest('${r.id}','Rejected')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg> Reject</button>`
         : `<small>${r.decidedBy ? "by " + r.decidedBy : ""}</small>`}</td></tr>`).join("");
   }catch(err){ console.error("loadStudentLeaveRequests error:", err); }
 }
