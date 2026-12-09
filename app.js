@@ -993,7 +993,7 @@ async function submitLeaveRequest(){
           substituteStaffUsername = subValue;
           substituteName = subValue;
         } else {
-          alert(`"${t.period} - ${t.subject}" ku substitute select pannama leave apply panna mudiyathu. (Exam day na "Exam Day" checkbox tick pannunga)`);
+          alert(`"${t.period} - ${t.subject}" ku substitute select pannama leave apply panna mudiyathu. (Exam day na "Exam Day" switch ON pannunga)`);
           return;
         }
         coverage.push({ timetableId:t.id, period:t.period, department:t.department, year:t.year, section:t.section||"", subject:t.subject, substituteStaffUsername, substituteName });

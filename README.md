@@ -323,3 +323,8 @@ rules and logins private, and do not share staff or admin passwords.
   buttons use clean SVG tick/cross icons instead of emojis. Leave
   Accept/Reject buttons use the same clean icons. Locked periods
   show "✓ Marked" instead of an emoji.
+- **v1.18** — Exam Day and Special period checkboxes are now
+  modern toggle switches (Option B, picked by Sree): ON na
+  gradient, OFF na grey. Same checkbox inputs underneath, so
+  leave/subject logic is unchanged. No plain square checkbox
+  is left in the app.

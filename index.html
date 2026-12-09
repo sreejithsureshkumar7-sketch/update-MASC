@@ -370,7 +370,7 @@
       <div id="subjects" class="page hidden">
         <div class="card">
           <h2>Subject Master (Admin/HOD only)</h2>
-          <p>Idhula add panna subjects thaan Attendance page-la dropdown-la varum. Odd/Even Semester select pannunga (Special period na semester matter aagathu — ella semester kum varum). PT / Library mari special periods ku "Special period" checkbox tick pannunga.</p>
+          <p>Idhula add panna subjects thaan Attendance page-la dropdown-la varum. Odd/Even Semester select pannunga (Special period na semester matter aagathu — ella semester kum varum). PT / Library mari special periods ku "Special period" switch ON pannunga.</p>
           <div class="grid">
             <select id="subDept">
               <option value="All Departments">All Departments</option>
@@ -386,7 +386,7 @@
               <option value="Even">Even Semester</option>
             </select>
             <input id="subName" placeholder="Subject name (e.g. Tamil, PT Period, Library Hour)"/>
-            <label><input type="checkbox" id="subSpecial"/> Special period (PT / Library type)</label>
+            <label class="switch-row"><span class="switch"><input type="checkbox" id="subSpecial"/><span class="track"></span></span> Special period (PT / Library type)</label>
           </div>
           <button onclick="saveSubject()">Add Subject</button>
           <div class="table-wrap">
@@ -404,7 +404,7 @@
           <p>Unga andha date-ku class irundha, ovvoru period-kum substitute staff select pannanum, appo thaan leave apply aagum. Exam day na, substitute thevai illa.</p>
           <div class="grid">
             <input id="leaveDate" type="date" onchange="loadLeavePeriodsForDate()"/>
-            <label><input type="checkbox" id="leaveExamDay" onchange="loadLeavePeriodsForDate()"/> Exam Day (substitute thevai illa)</label>
+            <label class="switch-row"><span class="switch"><input type="checkbox" id="leaveExamDay" onchange="loadLeavePeriodsForDate()"/><span class="track"></span></span> Exam Day (substitute thevai illa)</label>
           </div>
           <input id="leaveReason" placeholder="Reason for leave" style="width:100%;margin:8px 0;box-sizing:border-box;"/>
           <div id="leavePeriodsList"></div>

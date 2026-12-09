@@ -63,6 +63,14 @@ pre{background:#020617;color:#d1fae5;padding:16px;border-radius:14px;overflow:au
 .period-checks label input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
 .period-checks label:has(input:checked){background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;border-color:transparent;box-shadow:0 6px 14px rgba(124,58,237,.35)}
 .period-checks label.locked{background:#dcfce7;color:#16a34a;cursor:not-allowed;opacity:.85;border-color:transparent}
+/* ---- Toggle switch (Exam Day + Special period, v1.18) ---- */
+.switch-row{display:flex;align-items:center;gap:12px;font-weight:700;font-size:15px;cursor:pointer;min-height:52px}
+.switch{position:relative;width:58px;height:32px;flex:0 0 auto}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;cursor:pointer}
+.switch .track{position:absolute;inset:0;border-radius:999px;background:#cbd5e1;pointer-events:none}
+.switch .track::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:left .2s}
+.switch input:checked + .track{background:linear-gradient(135deg,#4f46e5,#7c3aed)}
+.switch input:checked + .track::after{left:30px}
 .att-btns{display:flex;gap:8px;flex-wrap:wrap}
 .att-btns .att-btn{flex:1;min-height:54px;font-size:16px}
 .att-btn{padding:12px 18px;border-radius:999px;font-weight:700;background:#eef2ff;color:var(--primary);border:2px solid #c7d2fe;margin:0;box-shadow:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
