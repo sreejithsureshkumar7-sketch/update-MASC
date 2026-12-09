@@ -1,5 +1,6 @@
 /* Madha Attendance — v1.5 UI: mobile-first, easy on phone, sidebar on PC.
    v1.15: buttons are gradient pills (indigo → violet, Option B).
+   v1.16: sidebar uses clean line icons, no emojis (Option B).
    Base styles are for mobile (small screens). Desktop rules live in the
    @media (min-width:851px) block at the bottom. */
 *{box-sizing:border-box}
@@ -23,12 +24,13 @@ input:focus,select:focus{outline:2px solid var(--primary);border-color:var(--pri
 .install{background:var(--accent)}
 .app{display:block;min-height:100vh}
 /* ---- Mobile: bottom navigation bar (thumb-friendly) ---- */
-.sidebar{position:fixed;left:0;right:0;bottom:0;z-index:100;display:flex;gap:6px;align-items:center;background:linear-gradient(90deg,#1e1b4b,#312e81);color:white;padding:8px 8px calc(8px + env(safe-area-inset-bottom));overflow-x:auto;box-shadow:0 -4px 20px rgba(0,0,0,.25)}
+.sidebar{position:fixed;left:0;right:0;bottom:0;z-index:100;display:flex;gap:6px;align-items:center;background:linear-gradient(90deg,#312e81,#4f46e5);color:white;padding:8px 8px calc(8px + env(safe-area-inset-bottom));overflow-x:auto;box-shadow:0 -4px 20px rgba(0,0,0,.25)}
 .sidebar h2{display:none}
-.sidebar button{flex:0 0 auto;min-width:56px;min-height:52px;background:rgba(255,255,255,.12);margin:0;padding:8px 10px;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:999px}
-.sidebar button:hover{background:rgba(255,255,255,.22);opacity:1}
-.sidebar button.active{background:white;color:var(--accent);border:2px solid var(--accent)}
+.sidebar button{flex:0 0 auto;min-width:56px;min-height:52px;background:transparent;color:#e0e7ff;margin:0;padding:8px 10px;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px}
+.sidebar button:hover{background:rgba(255,255,255,.14);opacity:1}
+.sidebar button.active{background:white;color:var(--primary);border-radius:999px;box-shadow:0 6px 14px rgba(0,0,0,.25)}
 .nav-icon{font-size:22px;line-height:1}
+.nav-icon svg{width:22px;height:22px;display:block}
 .nav-label{display:none;font-size:11px;font-weight:700;white-space:nowrap}
 .nav-logout{background:rgba(220,38,38,.35)!important}
 .main{width:100%;padding:14px 12px 110px}
@@ -88,10 +90,11 @@ button.dismiss{background:#64748b}
 /* ---- PC / tablet landscape: left sidebar, wider layout ---- */
 @media (min-width:851px){
   .app{display:flex}
-  .sidebar{position:fixed;top:0;bottom:0;left:0;right:auto;width:260px;height:100vh;display:block;padding:22px;overflow-y:auto;box-shadow:none}
+  .sidebar{position:fixed;top:0;bottom:0;left:0;right:auto;width:260px;height:100vh;display:block;padding:22px;overflow-y:auto;box-shadow:none;background:linear-gradient(180deg,#312e81,#4f46e5)}
   .sidebar h2{display:block;font-size:22px;margin-top:0}
   .sidebar button{width:100%;min-height:48px;flex-direction:row;justify-content:flex-start;text-align:left;margin:7px 0;padding:12px 14px}
   .nav-icon{font-size:18px}
+  .nav-icon svg{width:20px;height:20px}
   .nav-label{display:inline;font-size:15px}
   .main{margin-left:260px;padding:24px;width:auto;flex:1}
   .topbar{position:static;padding:0}

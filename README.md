@@ -315,3 +315,6 @@ rules and logins private, and do not share staff or admin passwords.
 - **v1.15** — Buttons are now gradient pills (Option B, picked by
   Sree): indigo → violet gradient, fully round shape, soft shadow.
   Present / Absent keep their green / red colours when selected.
+- **v1.16** — Sidebar uses clean line icons instead of emojis
+  (Option B, picked by Sree): neat SVG icons, dark indigo sidebar,
+  active button is a white pill. Names are unchanged.
