@@ -1,4 +1,5 @@
 /* Madha Attendance — v1.5 UI: mobile-first, easy on phone, sidebar on PC.
+   v1.15: buttons are gradient pills (indigo → violet, Option B).
    Base styles are for mobile (small screens). Desktop rules live in the
    @media (min-width:851px) block at the bottom. */
 *{box-sizing:border-box}
@@ -6,7 +7,7 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
 .hidden{display:none!important}
-button{border:0;border-radius:14px;padding:14px 18px;min-height:52px;background:var(--primary);color:white;font-weight:700;font-size:16px;cursor:pointer;margin:6px 4px;box-shadow:0 4px 12px rgba(79,70,229,.25);touch-action:manipulation}
+button{border:0;border-radius:999px;padding:14px 18px;min-height:52px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;font-weight:700;font-size:16px;cursor:pointer;margin:6px 4px;box-shadow:0 8px 18px rgba(124,58,237,.35);touch-action:manipulation}
 button:hover{opacity:.92}
 button:active{transform:scale(.98)}
 input,select{width:100%;padding:14px;border:1px solid #cbd5e1;border-radius:14px;background:white;font-family:inherit;font-size:16px;min-height:52px}
@@ -24,9 +25,9 @@ input:focus,select:focus{outline:2px solid var(--primary);border-color:var(--pri
 /* ---- Mobile: bottom navigation bar (thumb-friendly) ---- */
 .sidebar{position:fixed;left:0;right:0;bottom:0;z-index:100;display:flex;gap:6px;align-items:center;background:linear-gradient(90deg,#1e1b4b,#312e81);color:white;padding:8px 8px calc(8px + env(safe-area-inset-bottom));overflow-x:auto;box-shadow:0 -4px 20px rgba(0,0,0,.25)}
 .sidebar h2{display:none}
-.sidebar button{flex:0 0 auto;min-width:56px;min-height:52px;background:rgba(255,255,255,.12);margin:0;padding:8px 10px;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px}
+.sidebar button{flex:0 0 auto;min-width:56px;min-height:52px;background:rgba(255,255,255,.12);margin:0;padding:8px 10px;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:999px}
 .sidebar button:hover{background:rgba(255,255,255,.22);opacity:1}
-.sidebar button.active{background:white;color:var(--primary-dark)}
+.sidebar button.active{background:white;color:var(--accent);border:2px solid var(--accent)}
 .nav-icon{font-size:22px;line-height:1}
 .nav-label{display:none;font-size:11px;font-weight:700;white-space:nowrap}
 .nav-logout{background:rgba(220,38,38,.35)!important}
@@ -58,9 +59,9 @@ pre{background:#020617;color:#d1fae5;padding:16px;border-radius:14px;overflow:au
 .period-checks label.locked{background:#dcfce7;color:#16a34a;cursor:not-allowed;opacity:.85}
 .att-btns{display:flex;gap:8px;flex-wrap:wrap}
 .att-btns .att-btn{flex:1;min-height:54px;font-size:16px}
-.att-btn{padding:12px 14px;border-radius:14px;font-weight:700;background:#e5e7eb;color:#374151;margin:0;box-shadow:none}
-.att-btn.att-present.selected{background:#16a34a;color:white}
-.att-btn.att-absent.selected{background:#dc2626;color:white}
+.att-btn{padding:12px 18px;border-radius:999px;font-weight:700;background:#eef2ff;color:var(--primary);border:2px solid #c7d2fe;margin:0;box-shadow:none}
+.att-btn.att-present.selected{background:linear-gradient(135deg,#16a34a,#22c55e);color:white;border-color:transparent;box-shadow:0 6px 14px rgba(22,163,74,.35)}
+.att-btn.att-absent.selected{background:linear-gradient(135deg,#dc2626,#f87171);color:white;border-color:transparent;box-shadow:0 6px 14px rgba(220,38,38,.35)}
 .status-badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700}
 .status-pending{background:#fef3c7;color:#92400e}
 .status-accepted{background:#dcfce7;color:#166534}

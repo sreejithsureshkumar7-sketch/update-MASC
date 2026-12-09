@@ -312,3 +312,6 @@ rules and logins private, and do not share staff or admin passwords.
   class's leave requests) show — no extra data from other
   departments. Class Incharge logins get their own class
   pre-selected.
+- **v1.15** — Buttons are now gradient pills (Option B, picked by
+  Sree): indigo → violet gradient, fully round shape, soft shadow.
+  Present / Absent keep their green / red colours when selected.
