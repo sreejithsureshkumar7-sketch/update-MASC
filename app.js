@@ -1301,18 +1301,28 @@ async function saveTimetableEntry(){
   try{
     const period = $("ttPeriod").value;
     const [startTime, endTime] = PERIOD_TIMES[period];
+    const isSharedTimetable = (currentUser.role === "admin" || currentUser.role === "hod");
     const entry = {
       staffUsername: currentUser.username, staffName: currentUser.username,
       dayOfWeek: parseInt($("ttDay").value), period, startTime, endTime,
       department: $("ttDept").value, year: $("ttYear").value,
       section: $("ttSection").value.trim(), subject: $("ttSubject").value.trim(),
+      // Admin/HOD timetable is the master timetable: Admin, Staff and HOD
+      // logins ellaathulayum theriyanum. Staff entry personal-ah irukum.
+      visibility: isSharedTimetable ? "all" : "self",
+      visibleTo: isSharedTimetable ? ["admin","staff","hod"] : [currentUser.role],
+      isMasterTimetable: isSharedTimetable,
       createdAt: new Date().toISOString()
     };
     if(!entry.department || !entry.year || !entry.subject){ alert("Department, Year, Subject required"); return; }
-    const dupSnap = await db.collection("timetable")
+    let dupQuery = db.collection("timetable")
       .where("staffUsername","==",currentUser.username)
       .where("dayOfWeek","==",entry.dayOfWeek)
-      .where("period","==",entry.period).get();
+      .where("period","==",entry.period);
+    // Master timetable-la ore period-la pala class irukalam (I/II/III Year),
+    // so Admin/HOD duplicate check is per Department + Year.
+    if(isSharedTimetable) dupQuery = dupQuery.where("department","==",entry.department).where("year","==",entry.year);
+    const dupSnap = await dupQuery.get();
     if(!dupSnap.empty){ alert("Andha day + period ku already oru entry iruku — delete panni thirumba try pannunga"); return; }
     const ttRef = await db.collection("timetable").add(entry);
     sbUpsertTimetable(ttRef.id, entry); // Supabase mirror
@@ -1325,16 +1335,40 @@ async function saveTimetableEntry(){
 
 async function loadMyTimetable(){
   try{
-    const snap = await db.collection("timetable").where("staffUsername","==",currentUser.username).get();
-    const data = snap.docs.map(d=>({id:d.id, ...d.data()}))
-      .sort((a,b)=> a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime));
-    $("timetableTable").innerHTML = data.map(t=>`
-      <tr><td>${DAY_NAMES[t.dayOfWeek]}</td><td>${t.period}</td><td>${t.department}</td><td>${t.year}</td><td>${t.section||"-"}</td><td>${t.subject}</td>
-      <td><button onclick="deleteTimetableEntry('${t.id}')">Delete</button></td></tr>`).join("");
+    // Own entries + shared master timetable. Admin/HOD upload panna
+    // timetable (visibility: "all") Admin, Staff, HOD ella login-layum
+    // theriyanum; staff oda personal entries avangaluku mattum theriyum.
+    const [ownSnap, sharedSnap] = await Promise.all([
+      db.collection("timetable").where("staffUsername","==",currentUser.username).get(),
+      db.collection("timetable").where("visibility","==","all").get()
+    ]);
+    const byId = {};
+    ownSnap.docs.forEach(d=>{ byId[d.id] = {id:d.id, ...d.data()}; });
+    sharedSnap.docs.forEach(d=>{ byId[d.id] = {id:d.id, ...d.data()}; });
+    const data = Object.values(byId)
+      .sort((a,b)=> (a.dayOfWeek - b.dayOfWeek)
+        || String(a.startTime||"").localeCompare(String(b.startTime||""))
+        || String(a.department||"").localeCompare(String(b.department||""))
+        || String(a.year||"").localeCompare(String(b.year||"")));
+    const canDeleteShared = (currentUser.role === "admin" || currentUser.role === "hod");
+    $("timetableTable").innerHTML = data.length ? data.map(t=>{
+      const isOwn = t.staffUsername === currentUser.username;
+      const showDelete = isOwn || canDeleteShared;
+      return `
+      <tr><td>${DAY_NAMES[t.dayOfWeek] || t.day || ""}</td><td>${t.period}</td><td>${t.department}</td><td>${t.year}</td><td>${t.section||"-"}</td><td>${t.subject}</td>
+      <td>${showDelete ? `<button onclick="deleteTimetableEntry('${t.id}')">Delete</button>` : ""}</td></tr>`;
+    }).join("") : `<tr><td colspan="7">Timetable innum upload pannala</td></tr>`;
   }catch(err){ alert("Load timetable error: " + err.message); console.error(err); }
 }
 
 async function deleteTimetableEntry(id){
+  const doc = await db.collection("timetable").doc(id).get();
+  if(doc.exists){
+    const t = doc.data();
+    const isOwn = t.staffUsername === currentUser.username;
+    const canDeleteShared = (currentUser.role === "admin" || currentUser.role === "hod");
+    if(!isOwn && !canDeleteShared){ alert("Indha master timetable entry-a Admin/HOD mattum thaan delete panna mudiyum"); return; }
+  }
   if(!confirm("Delete this timetable entry?")) return;
   await db.collection("timetable").doc(id).delete();
   sbDelete("timetable", id); // Supabase mirror
@@ -1546,8 +1580,13 @@ async function confirmPdfTimetable(){
     // Remove this staff member's old timetable first, so re-uploading the
     // same PDF never creates duplicate entries / duplicate alarms (M3 fix).
     const oldSnap = await db.collection("timetable").where("staffUsername","==",currentUser.username).get();
+    const isSharedTimetable = (currentUser.role === "admin" || currentUser.role === "hod");
+    const newDepartments = new Set([...usedCodes].map(code=> pdfCodeLegendDraft[code].department));
+    // Admin/HOD re-upload: andha department oda pazhaya master entries
+    // mattum replace aaganum; vera department timetable delete aaga koodadhu.
+    const oldDocsToDelete = oldSnap.docs.filter(d=> !isSharedTimetable || newDepartments.has(d.data().department));
     const batch = db.batch();
-    oldSnap.docs.forEach(d=> batch.delete(d.ref));
+    oldDocsToDelete.forEach(d=> batch.delete(d.ref));
     usedCodes.forEach(code=>{
       const leg = pdfCodeLegendDraft[code];
       const ref = db.collection("classCodeLegend").doc(code.toUpperCase());
@@ -1569,6 +1608,9 @@ async function confirmPdfTimetable(){
           dayOfWeek: dow, period, startTime, endTime,
           department: leg.department, year: leg.year, section: "",
           subject: leg.subject || code, sourceCode: code, isLab: !!leg.isLab,
+          visibility: isSharedTimetable ? "all" : "self",
+          visibleTo: isSharedTimetable ? ["admin","staff","hod"] : [currentUser.role],
+          isMasterTimetable: isSharedTimetable,
           createdAt: new Date().toISOString()
         };
         batch.set(ref, ttEntry);
@@ -1578,7 +1620,7 @@ async function confirmPdfTimetable(){
     });
     await batch.commit();
     // Supabase mirror: old entries leave the table, new ones are added.
-    oldSnap.docs.forEach(d=> sbDelete("timetable", d.id));
+    oldDocsToDelete.forEach(d=> sbDelete("timetable", d.id));
     sbTtNew.forEach(e=> sbUpsertTimetable(e.id, e.entry));
     toast(`Timetable upload aayiduchu ✅ ${entryCount} periods added`);
     cancelPdfPreview();
