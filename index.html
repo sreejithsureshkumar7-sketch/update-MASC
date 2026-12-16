@@ -339,7 +339,16 @@
         <div class="card">
           <h2>Timetable (Day Order padi)</h2>
           <p>College-la timetable <b>Day Order I–VI</b> padi dhaan follow pannuvanga, Monday/Tuesday padi illa. Admin/HOD upload panna master timetable Admin, Staff, HOD ella login-layum theriyum. Staff oda personal entries avangaluku mattum theriyum.</p>
-          <p id="ttDayOrderBanner"><b>Innaiku Day Order:</b> innum set pannala — Admin/HOD Settings-la set pannanum.</p>
+          <p id="ttDayOrderBanner"><b>Innaiku Day Order:</b> innum set pannala — keezha select panni set pannunga.</p>
+          <div class="filters">
+            <select id="ttSetDayOrder">
+              <option value="I">Day Order I</option><option value="II">Day Order II</option>
+              <option value="III">Day Order III</option><option value="IV">Day Order IV</option>
+              <option value="V">Day Order V</option><option value="VI">Day Order VI</option>
+            </select>
+            <button onclick="saveCurrentDayOrder('ttSetDayOrder')">Innaiku Day Order Set Pannu</button>
+          </div>
+          <p>Admin, Staff, HOD — yaar venalum innaiku day order set pannalam. Set panna ella login-layum andha day order timetable dhaan theriyum.</p>
           <div class="filters">
             <select id="ttFilterDayOrder" onchange="renderTimetable()">
               <option value="">All Day Orders</option>
@@ -532,7 +541,7 @@
         </div>
         <div class="card">
           <h2>Innaiku Day Order (Today's Day Order)</h2>
-          <p>College-la timetable Day Order padi dhaan pogum. Daily Admin/HOD indha day order-a set pannunga — Timetable page-la ella login-kum (Admin, Staff, HOD) andha day order oda periods dhaan first theriyum. Date maarina, pudhu day order set pannanum.</p>
+          <p>College-la timetable Day Order padi dhaan pogum. Daily Admin/Staff/HOD indha day order-a set pannalam (Timetable page-layum set pannalam) — Timetable page-la ella login-kum (Admin, Staff, HOD) andha day order oda periods dhaan first theriyum. Date maarina, pudhu day order set pannanum.</p>
           <select id="currentDayOrder">
             <option value="I">Day Order I</option><option value="II">Day Order II</option>
             <option value="III">Day Order III</option><option value="IV">Day Order IV</option>

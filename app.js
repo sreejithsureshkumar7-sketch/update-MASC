@@ -1310,7 +1310,10 @@ async function loadCurrentDayOrderSetting(){
   try{
     const doc = await db.collection("settings").doc("currentDayOrder").get();
     if(doc.exists) currentDayOrderCache = { value: doc.data().value || "", date: doc.data().date || "" };
-    if($("currentDayOrder") && currentDayOrderCache.value) $("currentDayOrder").value = currentDayOrderCache.value;
+    if(currentDayOrderCache.value){
+      if($("currentDayOrder")) $("currentDayOrder").value = currentDayOrderCache.value;
+      if($("ttSetDayOrder")) $("ttSetDayOrder").value = currentDayOrderCache.value;
+    }
     updateDayOrderBanner();
   }catch(err){ console.error("loadCurrentDayOrderSetting error:", err); }
   return currentDayOrderCache;
@@ -1322,21 +1325,26 @@ function updateDayOrderBanner(){
   const today = todayDayOrder();
   const text = today
     ? `<b>Innaiku Day Order ${today}</b> — innaiku periods dhaan keezha first kaatrom.`
-    : `<b>Innaiku Day Order:</b> innum set pannala — Admin/HOD Settings-la set pannanum.`;
+    : `<b>Innaiku Day Order:</b> innum set pannala — keezha select panni set pannunga.`;
   if($("ttDayOrderBanner")) $("ttDayOrderBanner").innerHTML = text;
   if($("currentDayOrderStatus")) $("currentDayOrderStatus").innerHTML = currentDayOrderCache.value
     ? `Last set: <b>Day Order ${currentDayOrderCache.value}</b> (${currentDayOrderCache.date || "-"})` : "";
 }
-async function saveCurrentDayOrder(){
-  if(!currentUser || (currentUser.role !== "admin" && currentUser.role !== "hod")){
-    alert("Idha admin/HOD mattum thaan use panna mudiyum"); return;
+async function saveCurrentDayOrder(selectId){
+  // Admin, Staff, HOD — moonu perum innaiku day order set pannalam.
+  if(!currentUser || !["admin","staff","hod"].includes(currentUser.role)){
+    alert("Idha Admin/Staff/HOD mattum thaan use panna mudiyum"); return;
   }
   try{
-    const value = $("currentDayOrder").value;
+    const value = $(selectId || "currentDayOrder").value;
     const date = getAttendanceDateStr();
-    await db.collection("settings").doc("currentDayOrder").set({ value, date, updatedAt: new Date().toISOString() }, { merge:true });
+    await db.collection("settings").doc("currentDayOrder").set({ value, date, setBy: currentUser.username, setByRole: currentUser.role, updatedAt: new Date().toISOString() }, { merge:true });
     currentDayOrderCache = { value, date };
+    if($("currentDayOrder")) $("currentDayOrder").value = value;
+    if($("ttSetDayOrder")) $("ttSetDayOrder").value = value;
+    if($("ttFilterDayOrder")) $("ttFilterDayOrder").value = value;
     updateDayOrderBanner();
+    if(timetableCacheData.length) renderTimetable();
     toast(`Innaiku Day Order ${value} ✅ (ella login-layum andha day order timetable theriyum)`);
   }catch(err){ alert("Save day order error: " + err.message); console.error(err); }
 }
