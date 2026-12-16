@@ -139,6 +139,7 @@ function enterApp(){
     (currentUser.department ? ` (${currentUser.department}${currentUser.year ? ", "+currentUser.year : ""}${currentUser.section ? ", Sec "+currentUser.section : ""})` : "");
   applyRoleAccess();
   loadCurrentSemesterSetting();
+  loadCurrentDayOrderSetting();
   if(currentUser.role === "admin" || currentUser.role === "hod") checkAndRunPromotion();
   if(currentUser.role === "staff") initStaffNotifications();
 }
@@ -936,10 +937,12 @@ async function loadLeavePeriodsForDate(){
   }
   try{
     const dow = new Date(date + "T12:00:00").getDay(); // noon avoids any TZ date-shift
+    await loadCurrentDayOrderSetting();
+    const leaveDayOrder = (date === getAttendanceDateStr()) ? todayDayOrder() : "";
     const snap = await db.collection("timetable")
-      .where("staffUsername","==",currentUser.username)
-      .where("dayOfWeek","==",dow).get();
+      .where("staffUsername","==",currentUser.username).get();
     leaveTimetableForDate = snap.docs.map(d=>({ id:d.id, ...d.data() }))
+      .filter(t=> leaveDayOrder ? entryDayOrder(t) === leaveDayOrder : t.dayOfWeek === dow)
       .sort((a,b)=> a.startTime.localeCompare(b.startTime));
 
     if(leaveTimetableForDate.length === 0){
@@ -1293,9 +1296,50 @@ async function markAllNotificationsRead(){
 // ==========================================================
 const DAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const PERIOD_TIMES = {
-  "Period 1": ["09:00","10:00"], "Period 2": ["10:00","11:00"], "Period 3": ["11:00","12:00"],
-  "Period 4": ["12:00","13:00"], "Period 5": ["13:00","14:00"]
+  "Period 1": ["09:00","09:50"], "Period 2": ["09:50","10:40"], "Period 3": ["10:40","11:30"],
+  "Period 4": ["11:50","12:40"], "Period 5": ["12:40","13:30"]
 };
+// College timetable Day Order (I-VI) padi dhaan pogum, weekday padi illa.
+const DAY_ORDER_LIST = ["I","II","III","IV","V","VI"];
+const DAY_ORDER_TO_DOW = { "I":1, "II":2, "III":3, "IV":4, "V":5, "VI":6 };
+const DOW_TO_DAY_ORDER = { 1:"I", 2:"II", 3:"III", 4:"IV", 5:"V", 6:"VI" };
+let currentDayOrderCache = { value:"", date:"" };
+let timetableCacheData = [];
+function entryDayOrder(t){ return t.dayOrder || DOW_TO_DAY_ORDER[t.dayOfWeek] || ""; }
+async function loadCurrentDayOrderSetting(){
+  try{
+    const doc = await db.collection("settings").doc("currentDayOrder").get();
+    if(doc.exists) currentDayOrderCache = { value: doc.data().value || "", date: doc.data().date || "" };
+    if($("currentDayOrder") && currentDayOrderCache.value) $("currentDayOrder").value = currentDayOrderCache.value;
+    updateDayOrderBanner();
+  }catch(err){ console.error("loadCurrentDayOrderSetting error:", err); }
+  return currentDayOrderCache;
+}
+function todayDayOrder(){
+  return (currentDayOrderCache.date === getAttendanceDateStr()) ? currentDayOrderCache.value : "";
+}
+function updateDayOrderBanner(){
+  const today = todayDayOrder();
+  const text = today
+    ? `<b>Innaiku Day Order ${today}</b> — innaiku periods dhaan keezha first kaatrom.`
+    : `<b>Innaiku Day Order:</b> innum set pannala — Admin/HOD Settings-la set pannanum.`;
+  if($("ttDayOrderBanner")) $("ttDayOrderBanner").innerHTML = text;
+  if($("currentDayOrderStatus")) $("currentDayOrderStatus").innerHTML = currentDayOrderCache.value
+    ? `Last set: <b>Day Order ${currentDayOrderCache.value}</b> (${currentDayOrderCache.date || "-"})` : "";
+}
+async function saveCurrentDayOrder(){
+  if(!currentUser || (currentUser.role !== "admin" && currentUser.role !== "hod")){
+    alert("Idha admin/HOD mattum thaan use panna mudiyum"); return;
+  }
+  try{
+    const value = $("currentDayOrder").value;
+    const date = getAttendanceDateStr();
+    await db.collection("settings").doc("currentDayOrder").set({ value, date, updatedAt: new Date().toISOString() }, { merge:true });
+    currentDayOrderCache = { value, date };
+    updateDayOrderBanner();
+    toast(`Innaiku Day Order ${value} ✅ (ella login-layum andha day order timetable theriyum)`);
+  }catch(err){ alert("Save day order error: " + err.message); console.error(err); }
+}
 
 async function saveTimetableEntry(){
   try{
@@ -1304,7 +1348,7 @@ async function saveTimetableEntry(){
     const isSharedTimetable = (currentUser.role === "admin" || currentUser.role === "hod");
     const entry = {
       staffUsername: currentUser.username, staffName: currentUser.username,
-      dayOfWeek: parseInt($("ttDay").value), period, startTime, endTime,
+      dayOrder: $("ttDay").value, dayOfWeek: DAY_ORDER_TO_DOW[$("ttDay").value] || 1, period, startTime, endTime,
       department: $("ttDept").value, year: $("ttYear").value,
       section: $("ttSection").value.trim(), subject: $("ttSubject").value.trim(),
       // Admin/HOD timetable is the master timetable: Admin, Staff and HOD
@@ -1338,6 +1382,7 @@ async function loadMyTimetable(){
     // Own entries + shared master timetable. Admin/HOD upload panna
     // timetable (visibility: "all") Admin, Staff, HOD ella login-layum
     // theriyanum; staff oda personal entries avangaluku mattum theriyum.
+    await loadCurrentDayOrderSetting();
     const [ownSnap, sharedSnap] = await Promise.all([
       db.collection("timetable").where("staffUsername","==",currentUser.username).get(),
       db.collection("timetable").where("visibility","==","all").get()
@@ -1345,20 +1390,36 @@ async function loadMyTimetable(){
     const byId = {};
     ownSnap.docs.forEach(d=>{ byId[d.id] = {id:d.id, ...d.data()}; });
     sharedSnap.docs.forEach(d=>{ byId[d.id] = {id:d.id, ...d.data()}; });
-    const data = Object.values(byId)
-      .sort((a,b)=> (a.dayOfWeek - b.dayOfWeek)
+    timetableCacheData = Object.values(byId)
+      .sort((a,b)=> (DAY_ORDER_LIST.indexOf(entryDayOrder(a)) - DAY_ORDER_LIST.indexOf(entryDayOrder(b)))
         || String(a.startTime||"").localeCompare(String(b.startTime||""))
         || String(a.department||"").localeCompare(String(b.department||""))
         || String(a.year||"").localeCompare(String(b.year||"")));
-    const canDeleteShared = (currentUser.role === "admin" || currentUser.role === "hod");
-    $("timetableTable").innerHTML = data.length ? data.map(t=>{
-      const isOwn = t.staffUsername === currentUser.username;
-      const showDelete = isOwn || canDeleteShared;
-      return `
-      <tr><td>${DAY_NAMES[t.dayOfWeek] || t.day || ""}</td><td>${t.period}</td><td>${t.department}</td><td>${t.year}</td><td>${t.section||"-"}</td><td>${t.subject}</td>
-      <td>${showDelete ? `<button onclick="deleteTimetableEntry('${t.id}')">Delete</button>` : ""}</td></tr>`;
-    }).join("") : `<tr><td colspan="7">Timetable innum upload pannala</td></tr>`;
+    // Innaiku Day Order set pannirundha, andha day order-a default filter-ah kaattu.
+    const today = todayDayOrder();
+    if(today && $("ttFilterDayOrder")) $("ttFilterDayOrder").value = today;
+    updateDayOrderBanner();
+    renderTimetable();
   }catch(err){ alert("Load timetable error: " + err.message); console.error(err); }
+}
+
+function renderTimetable(){
+  const fDayOrder = $("ttFilterDayOrder") ? $("ttFilterDayOrder").value : "";
+  const fDept = $("ttFilterDept") ? $("ttFilterDept").value : "";
+  const fYear = $("ttFilterYear") ? $("ttFilterYear").value : "";
+  const data = timetableCacheData.filter(t=>
+    (!fDayOrder || entryDayOrder(t) === fDayOrder) &&
+    (!fDept || t.department === fDept) &&
+    (!fYear || t.year === fYear));
+  if($("ttCount")) $("ttCount").innerText = `${data.length} periods kaatrom (total ${timetableCacheData.length})`;
+  const canDeleteShared = (currentUser.role === "admin" || currentUser.role === "hod");
+  $("timetableTable").innerHTML = data.length ? data.map(t=>{
+    const isOwn = t.staffUsername === currentUser.username;
+    const showDelete = isOwn || canDeleteShared;
+    return `
+    <tr><td>Day Order ${entryDayOrder(t)}</td><td>${t.period}</td><td>${t.department}</td><td>${t.year}</td><td>${t.section||"-"}</td><td>${t.subject}</td>
+    <td>${showDelete ? `<button onclick="deleteTimetableEntry('${t.id}')">Delete</button>` : ""}</td></tr>`;
+  }).join("") : `<tr><td colspan="7">Indha filter-ku timetable illa</td></tr>`;
 }
 
 async function deleteTimetableEntry(id){
@@ -1605,7 +1666,7 @@ async function confirmPdfTimetable(){
         const ref = db.collection("timetable").doc();
         const ttEntry = {
           staffUsername: currentUser.username, staffName: currentUser.username,
-          dayOfWeek: dow, period, startTime, endTime,
+          dayOrder: row.dayLabel, dayOfWeek: dow, period, startTime, endTime,
           department: leg.department, year: leg.year, section: "",
           subject: leg.subject || code, sourceCode: code, isLab: !!leg.isLab,
           visibility: isSharedTimetable ? "all" : "self",
@@ -1650,9 +1711,14 @@ async function initStaffNotifications(){
   try{
     const today = new Date();
     const dow = today.getDay();
-    const snap = await db.collection("timetable")
-      .where("staffUsername","==",currentUser.username)
-      .where("dayOfWeek","==",dow).get();
+    await loadCurrentDayOrderSetting();
+    const notifDayOrder = todayDayOrder();
+    const snapAll = await db.collection("timetable")
+      .where("staffUsername","==",currentUser.username).get();
+    const snap = { docs: snapAll.docs.filter(d=>{
+      const t = d.data();
+      return notifDayOrder ? entryDayOrder(t) === notifDayOrder : t.dayOfWeek === dow;
+    })};
     // Tell the Android app who is logged in, so it can check for new
     // leave notifications even when the app is closed (every 15 min).
     try{

@@ -287,16 +287,16 @@
           <p>Ungaloda weekly time table entry pannunga. Antha nerathula automatic ah "go to class" notification varum.</p>
           <div class="grid">
             <select id="ttDay">
-              <option value="1">Monday</option><option value="2">Tuesday</option>
-              <option value="3">Wednesday</option><option value="4">Thursday</option>
-              <option value="5">Friday</option><option value="6">Saturday</option>
+              <option value="I">Day Order I</option><option value="II">Day Order II</option>
+              <option value="III">Day Order III</option><option value="IV">Day Order IV</option>
+              <option value="V">Day Order V</option><option value="VI">Day Order VI</option>
             </select>
             <select id="ttPeriod">
-              <option value="Period 1">Period 1 (09:00 - 10:00)</option>
-              <option value="Period 2">Period 2 (10:00 - 11:00)</option>
-              <option value="Period 3">Period 3 (11:00 - 12:00)</option>
-              <option value="Period 4">Period 4 (12:00 - 13:00)</option>
-              <option value="Period 5">Period 5 (13:00 - 14:00)</option>
+              <option value="Period 1">Period 1 (09:00 - 09:50)</option>
+              <option value="Period 2">Period 2 (09:50 - 10:40)</option>
+              <option value="Period 3">Period 3 (10:40 - 11:30)</option>
+              <option value="Period 4">Period 4 (11:50 - 12:40)</option>
+              <option value="Period 5">Period 5 (12:40 - 13:30)</option>
             </select>
             <select id="ttDept">
               <option value="">Select Department</option>
@@ -337,11 +337,30 @@
         </div>
 
         <div class="card">
-          <h2>Timetable</h2>
-          <p>Admin/HOD upload panna master timetable Admin, Staff, HOD ella login-layum theriyum. Staff oda personal entries avangaluku mattum theriyum.</p>
+          <h2>Timetable (Day Order padi)</h2>
+          <p>College-la timetable <b>Day Order I–VI</b> padi dhaan follow pannuvanga, Monday/Tuesday padi illa. Admin/HOD upload panna master timetable Admin, Staff, HOD ella login-layum theriyum. Staff oda personal entries avangaluku mattum theriyum.</p>
+          <p id="ttDayOrderBanner"><b>Innaiku Day Order:</b> innum set pannala — Admin/HOD Settings-la set pannanum.</p>
+          <div class="filters">
+            <select id="ttFilterDayOrder" onchange="renderTimetable()">
+              <option value="">All Day Orders</option>
+              <option value="I">Day Order I</option><option value="II">Day Order II</option>
+              <option value="III">Day Order III</option><option value="IV">Day Order IV</option>
+              <option value="V">Day Order V</option><option value="VI">Day Order VI</option>
+            </select>
+            <select id="ttFilterDept" onchange="renderTimetable()">
+              <option value="">All Departments</option>
+              <option>Computer Science</option><option>BCA</option><option>B.Com</option>
+              <option>BBA</option><option>Mathematics</option><option>English</option><option>Bio Tech</option><option>M.com</option><option>Hoteal Management</option>
+            </select>
+            <select id="ttFilterYear" onchange="renderTimetable()">
+              <option value="">All Years</option>
+              <option>I Year</option><option>II Year</option><option>III Year</option>
+            </select>
+          </div>
+          <p id="ttCount"></p>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Day</th><th>Period</th><th>Dept</th><th>Year</th><th>Section</th><th>Subject</th><th></th></tr></thead>
+              <thead><tr><th>Day Order</th><th>Period</th><th>Dept</th><th>Year</th><th>Section</th><th>Subject</th><th></th></tr></thead>
               <tbody id="timetableTable"></tbody>
             </table>
           </div>
@@ -510,6 +529,17 @@
             <option value="Even">Even Semester</option>
           </select>
           <button onclick="saveCurrentSemester()">Save Semester</button>
+        </div>
+        <div class="card">
+          <h2>Innaiku Day Order (Today's Day Order)</h2>
+          <p>College-la timetable Day Order padi dhaan pogum. Daily Admin/HOD indha day order-a set pannunga — Timetable page-la ella login-kum (Admin, Staff, HOD) andha day order oda periods dhaan first theriyum. Date maarina, pudhu day order set pannanum.</p>
+          <select id="currentDayOrder">
+            <option value="I">Day Order I</option><option value="II">Day Order II</option>
+            <option value="III">Day Order III</option><option value="IV">Day Order IV</option>
+            <option value="V">Day Order V</option><option value="VI">Day Order VI</option>
+          </select>
+          <button onclick="saveCurrentDayOrder()">Save Day Order</button>
+          <p id="currentDayOrderStatus"></p>
         </div>
         <div class="card">
           <h2>Academic Year Promotion</h2>
