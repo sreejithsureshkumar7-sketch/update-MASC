@@ -195,34 +195,44 @@
       <div id="attendance" class="page hidden">
         <div class="card">
           <h2>Subject-wise Attendance</h2>
+          <p id="aDayOrderBanner"><b>Innaiku Day Order:</b> innum set pannala — keezha select panni set pannunga.</p>
+          <div class="filters">
+            <select id="aSetDayOrder">
+              <option value="I">Day Order I</option><option value="II">Day Order II</option>
+              <option value="III">Day Order III</option><option value="IV">Day Order IV</option>
+              <option value="V">Day Order V</option><option value="VI">Day Order VI</option>
+            </select>
+            <button onclick="saveCurrentDayOrder('aSetDayOrder')">Innaiku Day Order Set Pannu</button>
+          </div>
+          <p>Admin, Staff, HOD yaar venalum day order set pannalam. Department + Year + Period select panna, andha Day Order timetable padi subject automatic-ah select aagum.</p>
           <div class="grid">
-            <input id="aDate" type="date" onchange="clearAttendanceList(); checkPeriodLocks()"/>
-            <select id="aSemester" onchange="clearAttendanceList(); loadSubjectOptions(); checkPeriodLocks()">
+            <input id="aDate" type="date" onchange="clearAttendanceList(); checkPeriodLocks(); autoSelectSubjectFromTimetable()"/>
+            <select id="aSemester" onchange="clearAttendanceList(); loadSubjectOptions().then(autoSelectSubjectFromTimetable); checkPeriodLocks()">
               <option value="Odd">Odd Semester</option>
               <option value="Even">Even Semester</option>
+            </select>
+            <select id="aDept" onchange="clearAttendanceList(); loadSubjectOptions().then(autoSelectSubjectFromTimetable); checkPeriodLocks()">
+              <option value="">Select Department</option>
+              <option>Computer Science</option><option>BCA</option><option>B.Com</option>
+              <option>BBA</option><option>Mathematics</option><option>English</option><option>Bio Tech</option><option>M.com</option><option>Hoteal Management</option>
+            </select>
+            <select id="aYear" onchange="clearAttendanceList(); loadSubjectOptions().then(autoSelectSubjectFromTimetable); checkPeriodLocks()">
+              <option value="">Select Year</option>
+              <option>I Year</option><option>II Year</option><option>III Year</option>
             </select>
             <select id="aSubject" onchange="clearAttendanceList(); checkPeriodLocks()">
               <option value="">Select Subject</option>
             </select>
-            <select id="aDept" onchange="clearAttendanceList(); loadSubjectOptions(); checkPeriodLocks()">
-              <option value="">Select Department</option>
-              <option>Computer Science</option><option>BCA</option><option>B.Com</option>
-              <option>BBA</option><option>Mathematics</option><option>English</option><option>Bio Tech</option><option>M.com</option><option>Hoteal Management</option>
-            
-            </select>
-            <select id="aYear" onchange="clearAttendanceList(); loadSubjectOptions(); checkPeriodLocks()">
-              <option value="">Select Year</option>
-              <option>I Year</option><option>II Year</option><option>III Year</option>
-            </select>
           </div>
+          <p id="aTimetableSubjectNote"></p>
           <div class="card" style="margin:10px 0;padding:12px;">
             <b>Period (Mani) - select 1 to 5</b>
             <div id="periodChecks" class="period-checks">
-              <label><input type="checkbox" value="Period 1"/> <span>Period 1</span></label>
-              <label><input type="checkbox" value="Period 2"/> <span>Period 2</span></label>
-              <label><input type="checkbox" value="Period 3"/> <span>Period 3</span></label>
-              <label><input type="checkbox" value="Period 4"/> <span>Period 4</span></label>
-              <label><input type="checkbox" value="Period 5"/> <span>Period 5</span></label>
+              <label><input type="checkbox" value="Period 1" onchange="autoSelectSubjectFromTimetable()"/> <span>Period 1</span></label>
+              <label><input type="checkbox" value="Period 2" onchange="autoSelectSubjectFromTimetable()"/> <span>Period 2</span></label>
+              <label><input type="checkbox" value="Period 3" onchange="autoSelectSubjectFromTimetable()"/> <span>Period 3</span></label>
+              <label><input type="checkbox" value="Period 4" onchange="autoSelectSubjectFromTimetable()"/> <span>Period 4</span></label>
+              <label><input type="checkbox" value="Period 5" onchange="autoSelectSubjectFromTimetable()"/> <span>Period 5</span></label>
             </div>
           </div>
           <button onclick="loadAttendanceStudents()">Load Students</button>

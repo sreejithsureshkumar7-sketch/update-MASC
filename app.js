@@ -200,7 +200,7 @@ function showPage(page){
   if(navForPage[page] && $(navForPage[page])) $(navForPage[page]).classList.add("active");
   if(page==="dashboard") loadDashboard();
   if(page==="students"){ lockDeptYear("filterDept","filterYear"); lockDeptYear("sDept","sYear"); defaultPhoneField("sPhone"); defaultPhoneField("sParentPhone"); loadStudents(); }
-  if(page==="attendance"){ lockDeptYear("aDept","aYear"); if($("aSemester")) $("aSemester").value = currentSemesterCache; loadSubjectOptions(); checkPeriodLocks(); }
+  if(page==="attendance"){ lockDeptYear("aDept","aYear"); if($("aSemester")) $("aSemester").value = currentSemesterCache; loadCurrentDayOrderSetting(); loadSubjectOptions(); checkPeriodLocks(); }
   if(page==="reports") generateReport();
   if(page==="settings"){ firebaseCheck(); loadPromotionStatus(); loadCurrentSemesterSetting(); }
   if(page==="users") loadUsers();
@@ -911,6 +911,51 @@ async function loadSubjectOptions(){
   }catch(err){ console.error("loadSubjectOptions error:", err); }
 }
 
+// Day Order + Department + Year + Period select panna, master timetable-la
+// andha period subject-a automatic-ah select pannum.
+const TIMETABLE_SUBJECT_ALIASES = {
+  "Tamil - II":"Tamil-2", "English - II":"English-2",
+  "Tamil - IV":"Tamil-4", "English - IV":"English-4",
+  "Maths":"Mathematics-2", "Micro Processor":"MIcroprocessor",
+  "Statistics II":"Statistics-2", "DSA":"Data Structures",
+  "PT":"PT Period", "Library":"Library Hour", "Physical Education":"PT Period"
+};
+async function autoSelectSubjectFromTimetable(){
+  const note = $("aTimetableSubjectNote");
+  try{
+    const dept = $("aDept") ? $("aDept").value : "";
+    const year = $("aYear") ? $("aYear").value : "";
+    const date = $("aDate") ? $("aDate").value : "";
+    const periods = getSelectedPeriods();
+    if(!dept || !year || periods.length !== 1){ if(note) note.innerText = ""; return; }
+    await loadCurrentDayOrderSetting();
+    const dayOrder = todayDayOrder();
+    if(date !== getAttendanceDateStr() || !dayOrder){
+      if(note) note.innerText = "Innaiku Day Order set panna, timetable padi subject automatic-ah varum.";
+      return;
+    }
+    const snap = await db.collection("timetable")
+      .where("visibility","==","all").where("department","==",dept).get();
+    const entry = snap.docs.map(d=>d.data()).find(t=>
+      t.year === year && entryDayOrder(t) === dayOrder && t.period === periods[0]);
+    if(!entry){
+      if(note) note.innerText = `Day Order ${dayOrder}, ${periods[0]}: ${dept} ${year} timetable entry illa — subject neenga select pannunga.`;
+      return;
+    }
+    const subjectName = TIMETABLE_SUBJECT_ALIASES[entry.subject] || entry.subject;
+    const sel = $("aSubject");
+    const hasOption = [...sel.options].some(o=>o.value === subjectName);
+    if(hasOption){
+      sel.value = subjectName;
+      clearAttendanceList();
+      checkPeriodLocks();
+      if(note) note.innerHTML = `<b>Day Order ${dayOrder}, ${periods[0]}:</b> ${entry.subject} — timetable padi subject select aayiduchu ✅`;
+    } else if(note){
+      note.innerText = `Day Order ${dayOrder}, ${periods[0]} subject: ${entry.subject} (Subject Master-la illa, neenga select pannunga)`;
+    }
+  }catch(err){ console.error("autoSelectSubjectFromTimetable error:", err); }
+}
+
 // ==========================================================
 // STAFF LEAVE APPLICATION
 // Leave can only be submitted once every period on that day
@@ -1313,6 +1358,7 @@ async function loadCurrentDayOrderSetting(){
     if(currentDayOrderCache.value){
       if($("currentDayOrder")) $("currentDayOrder").value = currentDayOrderCache.value;
       if($("ttSetDayOrder")) $("ttSetDayOrder").value = currentDayOrderCache.value;
+      if($("aSetDayOrder")) $("aSetDayOrder").value = currentDayOrderCache.value;
     }
     updateDayOrderBanner();
   }catch(err){ console.error("loadCurrentDayOrderSetting error:", err); }
@@ -1327,6 +1373,7 @@ function updateDayOrderBanner(){
     ? `<b>Innaiku Day Order ${today}</b> — innaiku periods dhaan keezha first kaatrom.`
     : `<b>Innaiku Day Order:</b> innum set pannala — keezha select panni set pannunga.`;
   if($("ttDayOrderBanner")) $("ttDayOrderBanner").innerHTML = text;
+  if($("aDayOrderBanner")) $("aDayOrderBanner").innerHTML = text;
   if($("currentDayOrderStatus")) $("currentDayOrderStatus").innerHTML = currentDayOrderCache.value
     ? `Last set: <b>Day Order ${currentDayOrderCache.value}</b> (${currentDayOrderCache.date || "-"})` : "";
 }
@@ -1342,9 +1389,11 @@ async function saveCurrentDayOrder(selectId){
     currentDayOrderCache = { value, date };
     if($("currentDayOrder")) $("currentDayOrder").value = value;
     if($("ttSetDayOrder")) $("ttSetDayOrder").value = value;
+    if($("aSetDayOrder")) $("aSetDayOrder").value = value;
     if($("ttFilterDayOrder")) $("ttFilterDayOrder").value = value;
     updateDayOrderBanner();
     if(timetableCacheData.length) renderTimetable();
+    autoSelectSubjectFromTimetable();
     toast(`Innaiku Day Order ${value} ✅ (ella login-layum andha day order timetable theriyum)`);
   }catch(err){ alert("Save day order error: " + err.message); console.error(err); }
 }
