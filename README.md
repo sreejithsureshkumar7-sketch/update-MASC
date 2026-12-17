@@ -348,3 +348,12 @@ rules and logins private, and do not share staff or admin passwords.
   a login now creates a real Auth account; deleting a login
   removes its profile so it has no access. Student app +
   teacher page Auth and the database lock follow in this phase.
+- **v1.21** — Security fix Phase 2 (part 2): Firestore rules are
+  locked (signed-in staff/student profiles only; tests 75/75),
+  plain-text passwords deleted from the database, student app
+  uses register number + date-of-birth login, teacher page uses
+  Firebase Auth. The Supabase mirror is now secure and
+  server-side: the app holds no Supabase key and sends mirror
+  writes, batched, to the teacher server's staff-only /mirror
+  endpoint; Supabase itself is locked to outsiders. Firebase
+  stays primary; a mirror failure never affects the app.

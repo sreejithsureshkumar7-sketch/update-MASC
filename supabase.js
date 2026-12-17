@@ -1,35 +1,55 @@
 // ==========================================================
-// SUPABASE DUAL-WRITE MIRROR — Madha Attendance (MASC)
+// SUPABASE MIRROR (secure, server-side) — Madha Attendance
 // ----------------------------------------------------------
-// Firebase stays the PRIMARY backend and the ONLY read source.
-// Supabase only mirrors WRITES, so the same data exists in both
-// places (a safety net for days when Firestore rate-limits us).
+// Firebase is the PRIMARY backend and the ONLY read source.
+// Supabase mirrors WRITES only, so the same data exists in
+// both places.
 //
-// HOW TO TURN IT ON:
-//   1. Create a free project at supabase.com.
-//   2. Run supabase-schema.sql in the Supabase SQL Editor.
-//   3. Fill in SUPABASE_URL and SUPABASE_ANON_KEY below
-//      (Settings -> API in the Supabase dashboard).
-//      NEVER put the service_role key here — anon key only.
-//   4. Rebuild the APK (v1.12) — the web app picks it up live.
+// SECURITY (2026-12-17): this app holds NO Supabase key and
+// never talks to Supabase directly. Mirror writes go to the
+// teacher server's POST /mirror with the signed-in staff
+// member's Firebase ID token; the server checks the staff
+// role and writes to Supabase with a service key that exists
+// only in Render's environment. Supabase itself is locked:
+// outsiders can neither read nor write it.
 //
-// UNTIL THEN: both constants are empty, sbClient is null, and every
-// helper below is a silent no-op — the app behaves exactly as
-// before (Firebase only). A Supabase failure can NEVER break a
-// Firebase save: every mirror call is fire-and-forget and all
-// errors are swallowed with a console.warn.
+// Writes are queued briefly and sent in batches, so saving a
+// full class attendance (~300 rows) is one request, not 300.
+// Fire-and-forget always: a mirror failure (server waking up,
+// mirror not configured yet, no internet) can NEVER break a
+// Firebase save — errors are console.warn only.
 // ==========================================================
 
-const SUPABASE_URL = "https://ixmwgztcfcqrwobvshvn.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_LTBcGwI-m8Je5uzDhi5HhA_0o33nCCG";
+const MIRROR_URL = "https://student-attendance-server-9j9b.onrender.com/mirror";
+const MIRROR_MAX_BATCH = 500;
+let sbQueue = [];
+let sbFlushTimer = null;
 
-// The client is created only when both values are set AND the
-// Supabase JS bundle (CDN, loaded in index.html) is available.
-const sbClient = (typeof window !== "undefined" && window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY)
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+function sbEnabled(){ return true; }
 
-function sbEnabled(){ return !!sbClient; }
+async function sbFlush(){
+  sbFlushTimer = null;
+  if(sbQueue.length === 0) return;
+  const ops = sbQueue.splice(0, MIRROR_MAX_BATCH);
+  if(sbQueue.length > 0) sbSchedule();
+  try{
+    const user = (typeof auth !== "undefined" && auth && auth.currentUser)
+      || (window.firebase && firebase.auth && firebase.auth().currentUser);
+    if(!user) return; // signed out — nothing to mirror with
+    const idToken = await user.getIdToken(); // SDK caches until expiry
+    const res = await fetch(MIRROR_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+      body: JSON.stringify({ ops })
+    });
+    if(!res.ok) console.warn("[mirror] server answered HTTP", res.status, "(app unaffected)");
+  }catch(e){ console.warn("[mirror] skipped:", e && e.message); }
+}
+
+function sbSchedule(){
+  if(sbQueue.length >= 400){ sbFlush(); return; }
+  if(!sbFlushTimer) sbFlushTimer = setTimeout(sbFlush, 1200);
+}
 
 // Firestore Timestamp / Date / ISO string -> ISO string (or undefined
 // when the input is missing, so partial updates never blank created_at).
@@ -61,21 +81,17 @@ function sbClean(row){
 // added here). Only the columns present in `row` are written, so a
 // partial update such as { read: true } never blanks other columns.
 // Fire-and-forget safe: never throws, never rejects.
-async function sbUpsert(table, id, row){
-  if(!sbClient || !id) return;
-  try{
-    const { error } = await sbClient.from(table).upsert(sbClean({ id, ...row }), { onConflict: "id" });
-    if(error) console.warn("[supabase] upsert failed:", table, id, error.message);
-  }catch(e){ console.warn("[supabase] upsert failed:", table, id, e && e.message); }
+function sbUpsert(table, id, row){
+  if(!id) return;
+  sbQueue.push({ table, op: "upsert", row: sbClean({ id, ...row }) });
+  sbSchedule();
 }
 
 // Generic delete by id. Same never-throw behaviour as sbUpsert.
-async function sbDelete(table, id){
-  if(!sbClient || !id) return;
-  try{
-    const { error } = await sbClient.from(table).delete().eq("id", id);
-    if(error) console.warn("[supabase] delete failed:", table, id, error.message);
-  }catch(e){ console.warn("[supabase] delete failed:", table, id, e && e.message); }
+function sbDelete(table, id){
+  if(!id) return;
+  sbQueue.push({ table, op: "delete", id });
+  sbSchedule();
 }
 
 // ----------------------------------------------------------
@@ -143,7 +159,7 @@ function sbTimetable(t){
 function sbUser(u){
   const row = {};
   sbSet(row, "username", u.username);
-  sbSet(row, "password", u.password);
+  // password is NEVER mirrored (Firebase Auth holds it, hashed)
   sbSet(row, "role", u.role);
   sbSet(row, "department", u.department);
   sbSet(row, "year", u.year);
