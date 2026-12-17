@@ -75,6 +75,26 @@ function toast(msg){
   setTimeout(()=>t.style.display="none",2500);
 }
 
+// Closed-app notifications (Android APK only, v1.22): Firestore is
+// locked, so the native 15-minute poll needs the user's own session.
+// We pass only username + public API key + Firebase refresh token to
+// the app's private storage — never the password. Explicit logout
+// clears it, so notifications stop. On the web there is no bridge and
+// both functions do nothing.
+function saveNativeSession(user){
+  try{
+    if(window.AndroidBridge && AndroidBridge.saveSession && user && user.refreshToken){
+      const key = (typeof firebaseConfig !== "undefined" && firebaseConfig.apiKey) ? firebaseConfig.apiKey : "";
+      AndroidBridge.saveSession(currentUser.username, key, user.refreshToken);
+    }
+  }catch(e){ /* ignore — in-app notifications still work */ }
+}
+function clearNativeSession(){
+  try{
+    if(window.AndroidBridge && AndroidBridge.clearSession) AndroidBridge.clearSession();
+  }catch(e){ /* ignore */ }
+}
+
 async function login(){
   let username = $("loginUsername").value.trim().toLowerCase();
   if(username === "admin") username = "adminmasc";
@@ -96,6 +116,7 @@ async function login(){
     const u = profSnap.data();
     currentUser = { role:u.role, username:u.username || username, department:u.department || "", year:u.year || "", section:u.section || "", uid:cred.user.uid };
     if(currentUser.role !== "admin") rememberLogin(currentUser.role, username);
+    saveNativeSession(cred.user); // all roles: admin/HOD/staff/CR/incharge
     enterApp();
   }catch(err){
     if(err && (err.code === "auth/invalid-credential" || err.code === "auth/user-not-found" ||
@@ -197,6 +218,7 @@ function applyRoleAccess(){
 }
 
 async function logout(){
+  clearNativeSession(); // closed-app notifications stop on logout
   try{ await auth.signOut(); }catch(e){ /* ignore */ }
   location.reload();
 }

@@ -357,3 +357,15 @@ rules and logins private, and do not share staff or admin passwords.
   writes, batched, to the teacher server's staff-only /mirror
   endpoint; Supabase itself is locked to outsiders. Firebase
   stays primary; a mirror failure never affects the app.
+- **v1.22** — Closed-app leave notifications fixed after the
+  database lock. The Android app's 15-minute notification check
+  now uses the logged-in user's own Firebase session (refresh
+  token in the app's private storage, never the password) and
+  asks only for that user's notifications, as the Firestore rules
+  allow. Works for admin, HOD, staff, CR and Class Incharge after
+  logging in once in the new APK; explicit logout stops it. The
+  poll also falls back to an unordered own-notifications query
+  until the toUsername + createdAt composite index is created in
+  the Firebase console. Android backup is disabled so the session
+  token is not backed up. This is a 15-minute check, not instant
+  push, and phone battery settings can delay it.
