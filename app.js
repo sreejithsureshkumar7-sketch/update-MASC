@@ -76,7 +76,8 @@ function toast(msg){
 }
 
 async function login(){
-  const username = $("loginUsername").value.trim();
+  let username = $("loginUsername").value.trim().toLowerCase();
+  if(username === "admin") username = "adminmasc";
   const password = $("loginPassword").value.trim();
   if(!username || !password){ alert("Username + password rendu venum"); return; }
 
