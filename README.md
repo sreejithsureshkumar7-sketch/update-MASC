@@ -369,3 +369,13 @@ rules and logins private, and do not share staff or admin passwords.
   the Firebase console. Android backup is disabled so the session
   token is not backed up. This is a 15-minute check, not instant
   push, and phone battery settings can delay it.
+- **v1.23** — Stay logged in. Closing the app no longer logs the
+  user out: Firebase Auth persistence is LOCAL, and on open the app
+  checks the existing session once, loads the staff profile and
+  goes straight in. Manual login is unchanged, the login page stays
+  visible during the check (no hang if offline), explicit Logout
+  still signs out fully and stops closed-app notifications, and the
+  password is never stored by the app. First login after installing
+  v1.23 is still needed. Also includes the dashboard chart fix:
+  Weekly/Monthly shows attendance only and stays empty until
+  attendance marking starts (students are no longer shown as bars).

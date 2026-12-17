@@ -48,10 +48,30 @@ window.addEventListener("beforeinstallprompt", (e) => {
 // The password is NEVER saved on the phone (Firebase Auth holds the
 // session; admin username is not saved either).
 document.addEventListener("DOMContentLoaded", prefillLastLogin);
-// Fresh login every time the app opens (same behaviour as before):
-// clear any persisted Auth session while sitting on the login page.
+// Stay logged in (v1.23, Sree's request): closing the app must NOT
+// log the user out. Firebase Auth persistence is LOCAL by default,
+// so the session survives close/reopen; on open we check it once and
+// go straight in if the user still has a staff profile. The login
+// page stays visible during the check, so a slow/offline check never
+// hangs the app — manual login is always there. Explicit Logout
+// still signs out fully. Password is never stored by us.
+let manualLoginInProgress = false;
 document.addEventListener("DOMContentLoaded", () => {
-  if (typeof auth !== "undefined") auth.signOut().catch(() => {});
+  if (typeof auth === "undefined") return;
+  const unsub = auth.onAuthStateChanged(async (user) => {
+    unsub(); // only the first check on open; manual login handles the rest
+    if (!user || currentUser || manualLoginInProgress) return;
+    try{
+      const profSnap = await db.collection("userProfiles").doc(user.uid).get();
+      if (currentUser || manualLoginInProgress) return; // manual login won
+      if (!profSnap.exists){ await auth.signOut().catch(() => {}); return; }
+      const u = profSnap.data();
+      const username = u.username || (user.email || "").split("@")[0];
+      currentUser = { role:u.role, username, department:u.department || "", year:u.year || "", section:u.section || "", uid:user.uid };
+      saveNativeSession(user); // keep closed-app notifications armed
+      enterApp();
+    }catch(e){ /* offline etc: stay on login page, manual login works */ }
+  });
 });
 
 window.addEventListener("load", () => {
@@ -105,6 +125,7 @@ async function login(){
   // Username maps to <username>@madha.local; the role/department/year come
   // from the userProfiles/{uid} doc. Passwords are held by Firebase Auth
   // (hashed), never in our database or code.
+  manualLoginInProgress = true; // auto-login check must not race this
   try{
     const cred = await auth.signInWithEmailAndPassword(username + "@madha.local", password);
     const profSnap = await db.collection("userProfiles").doc(cred.user.uid).get();
@@ -126,6 +147,8 @@ async function login(){
       alert("Login error: " + err.message);
     }
     console.error(err);
+  }finally{
+    manualLoginInProgress = false;
   }
 }
 

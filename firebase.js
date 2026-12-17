@@ -11,5 +11,9 @@ const firebaseConfig = {
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
+// Stay logged in across app close/reopen (v1.23). This is the compat
+// SDK default; stated explicitly so it can never drift. Logout still
+// signs out fully; we never store the password ourselves.
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
 const db = firebase.firestore();
 const storage = firebase.storage();
