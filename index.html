@@ -11,6 +11,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -33,13 +34,6 @@
       <div class="brand">🎓</div>
       <h1>Madha Attendance</h1>
       <p>Admin / Staff / CR / HOD / Class Incharge login</p>
-      <select id="loginRole">
-        <option value="admin">Admin</option>
-        <option value="staff">Staff</option>
-        <option value="cr">CR</option>
-        <option value="hod">HOD</option>
-        <option value="incharge">Class Incharge</option>
-      </select>
       <input id="loginUsername" placeholder="Username" autocomplete="off"/>
       <div class="password-field-wrapper" style="position:relative;">
         <input id="loginPassword" type="password" placeholder="Password" autocomplete="off" style="width:100%; padding-right:36px; box-sizing:border-box;"/>

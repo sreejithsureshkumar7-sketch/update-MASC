@@ -44,10 +44,15 @@ window.addEventListener("beforeinstallprompt", (e) => {
   if (btn) btn.classList.remove("hidden");
 });
 
-// Admin should type username/password every time (never saved).
-// Staff/CR/HOD logins get remembered after their first successful login,
-// so the fields auto-fill next time and they just need to tap Login.
+// Username is remembered for staff/CR/HOD so it auto-fills next time.
+// The password is NEVER saved on the phone (Firebase Auth holds the
+// session; admin username is not saved either).
 document.addEventListener("DOMContentLoaded", prefillLastLogin);
+// Fresh login every time the app opens (same behaviour as before):
+// clear any persisted Auth session while sitting on the login page.
+document.addEventListener("DOMContentLoaded", () => {
+  if (typeof auth !== "undefined") auth.signOut().catch(() => {});
+});
 
 window.addEventListener("load", () => {
   const btn = $("installBtn");
@@ -71,45 +76,57 @@ function toast(msg){
 }
 
 async function login(){
-  const role = $("loginRole").value;
   const username = $("loginUsername").value.trim();
   const password = $("loginPassword").value.trim();
+  if(!username || !password){ alert("Username + password rendu venum"); return; }
 
-  // Every role (Admin included) is checked against the Firestore `users`
-  // collection. The admin password used to be hardcoded here in the public
-  // code — removed 2026-12-17 (security fix); the admin account lives in
-  // the users list like every other login, same username/password as before.
+  // Real Firebase Authentication login (security fix 2026-12-17, Phase 2).
+  // Username maps to <username>@madha.local; the role/department/year come
+  // from the userProfiles/{uid} doc. Passwords are held by Firebase Auth
+  // (hashed), never in our database or code.
   try{
-    const snap = await db.collection("users")
-      .where("username","==",username)
-      .where("password","==",password)
-      .where("role","==",role)
-      .limit(1).get();
-    if(snap.empty){ alert("Wrong username or password"); return; }
-    const u = snap.docs[0].data();
-    currentUser = { role, username, department:u.department || "", year:u.year || "", section:u.section || "" };
-    if(role !== "admin") rememberLogin(role, username, password);
+    const cred = await auth.signInWithEmailAndPassword(username + "@madha.local", password);
+    const profSnap = await db.collection("userProfiles").doc(cred.user.uid).get();
+    if(!profSnap.exists){
+      await auth.signOut().catch(() => {});
+      alert("Indha login ku access illa. Admin kitta sollunga.");
+      return;
+    }
+    const u = profSnap.data();
+    currentUser = { role:u.role, username:u.username || username, department:u.department || "", year:u.year || "", section:u.section || "", uid:cred.user.uid };
+    if(currentUser.role !== "admin") rememberLogin(currentUser.role, username);
     enterApp();
-  }catch(err){ alert("Login error: " + err.message); console.error(err); }
+  }catch(err){
+    if(err && (err.code === "auth/invalid-credential" || err.code === "auth/user-not-found" ||
+               err.code === "auth/wrong-password" || err.code === "auth/invalid-email")){
+      alert("Wrong username or password");
+    }else{
+      alert("Login error: " + err.message);
+    }
+    console.error(err);
+  }
 }
 
-// Saves username/password for staff/CR/HOD only, so login auto-fills next time.
-// Admin is never saved here (login() skips rememberLogin for the admin role).
-function rememberLogin(role, username, password){
-  localStorage.setItem("lastLogin", JSON.stringify({role, username, password}));
+// Saves only the username (never the password) so it auto-fills next time.
+// Admin username is not saved (login() skips rememberLogin for admin).
+function rememberLogin(role, username){
+  localStorage.setItem("lastLogin", JSON.stringify({role, username}));
 }
 
-// Auto-fills the last saved staff/CR/HOD login. Admin never gets here because
-// rememberLogin() is never called for admin, so nothing is ever saved for it.
+// Auto-fills the last saved username. Also purges any password saved by
+// older app versions from this phone.
 function prefillLastLogin(){
   const saved = localStorage.getItem("lastLogin");
   if(!saved) return;
   try{
-    const {role, username, password} = JSON.parse(saved);
-    if(role === "admin") return; // safety net, in case of old saved data
-    if($("loginRole")) $("loginRole").value = role;
-    if($("loginUsername")) $("loginUsername").value = username;
-    if($("loginPassword")) $("loginPassword").value = password;
+    const data = JSON.parse(saved);
+    if(data.password){
+      // Old version saved the password here — remove it now.
+      if(data.role === "admin"){ localStorage.removeItem("lastLogin"); return; }
+      localStorage.setItem("lastLogin", JSON.stringify({role:data.role, username:data.username}));
+    }
+    if(data.role === "admin") return;
+    if($("loginUsername") && data.username) $("loginUsername").value = data.username;
   }catch(e){ /* ignore corrupt data */ }
 }
 
@@ -178,7 +195,10 @@ function applyRoleAccess(){
   showPage(rules.landing);
 }
 
-function logout(){ location.reload(); }
+async function logout(){
+  try{ await auth.signOut(); }catch(e){ /* ignore */ }
+  location.reload();
+}
 
 function lockDeptYear(deptId, yearId){
   if($(deptId)) $(deptId).disabled = false;
@@ -700,7 +720,23 @@ async function saveUser(){
     if(role === "incharge" && !year){ alert("Class Incharge ku Year um select pannanum (entha class ku incharge nu)"); return; }
     const existing = await db.collection("users").where("username","==",username).limit(1).get();
     if(!existing.empty){ alert("Username already exists"); return; }
-    const userRec = { role, username, password, department, year, section, createdAt:new Date().toISOString() };
+    if(password.length < 6){ alert("Password kammi panna 6 characters venum"); return; }
+    // Create the Firebase Auth account first (password lives in Auth,
+    // hashed — never stored in our database). REST sign-up is used so the
+    // admin's own session is not replaced by the new user's session.
+    const signUpRes = await fetch(
+      "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + firebaseConfig.apiKey,
+      { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ email: username + "@madha.local", password, returnSecureToken:false }) });
+    const signUpData = await signUpRes.json();
+    if(!signUpRes.ok){
+      const code = signUpData && signUpData.error && signUpData.error.message;
+      if(code === "EMAIL_EXISTS"){ alert("Username already exists"); return; }
+      throw new Error(code || "Auth account create failed");
+    }
+    const uid = signUpData.localId;
+    await db.collection("userProfiles").doc(uid).set({ username, role, department, year, section });
+    const userRec = { role, username, department, year, section, uid, createdAt:new Date().toISOString() };
     const userRef = await db.collection("users").add(userRec);
     sbUpsertUser(userRef.id, userRec); // Supabase mirror
     toast("Login created ✅");
@@ -722,6 +758,12 @@ async function loadUsers(){
 async function deleteUser(id){
   if(!currentUser || (currentUser.role !== "admin" && currentUser.role !== "hod")){ alert("Idha admin/HOD mattum thaan use panna mudiyum"); return; }
   if(!confirm("Delete this login?")) return;
+  const docSnap = await db.collection("users").doc(id).get();
+  const uid = docSnap.exists ? docSnap.data().uid : "";
+  // Removing the profile removes all access (login is rejected without a
+  // profile, and database rules key off the profile). The bare Auth
+  // account left behind cannot read or write anything.
+  if(uid) await db.collection("userProfiles").doc(uid).delete().catch(() => {});
   await db.collection("users").doc(id).delete();
   sbDelete("users", id); // Supabase mirror
   toast("Login deleted");

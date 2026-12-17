@@ -338,3 +338,13 @@ rules and logins private, and do not share staff or admin passwords.
   timetable feature that went live on the web app on 2026-12-15/16
   (master timetable, Day Order I-VI view, Day Order setter on the
   Timetable and Attendance pages, auto subject from the timetable).
+- **v1.20** — Security fix Phase 2 (part 1): real Firebase
+  Authentication login. Username + password only — the role
+  dropdown is gone, role/department/year come from the user's
+  profile automatically. Passwords are held by Firebase Auth
+  (hashed), never in the database or code, and never saved on
+  the phone. Admin password was changed (the old one was in
+  public git history); staff passwords are unchanged. Creating
+  a login now creates a real Auth account; deleting a login
+  removes its profile so it has no access. Student app +
+  teacher page Auth and the database lock follow in this phase.
