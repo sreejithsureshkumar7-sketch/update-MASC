@@ -1918,7 +1918,8 @@ async function goToClassFromAlert(){
 function renderDashboardChart(attendance, students){
   const weekCounts = {}, monthCounts = {};
   attendance.forEach(a=>{ weekCounts[a.week || "Unknown"] = (weekCounts[a.week || "Unknown"] || 0) + 1; monthCounts[a.month || "Unknown"] = (monthCounts[a.month || "Unknown"] || 0) + 1; });
-  if(attendance.length===0){ students.forEach(s=>{ weekCounts[s.week || "Students"] = (weekCounts[s.week || "Students"] || 0) + 1; monthCounts[s.month || "Students"] = (monthCounts[s.month || "Students"] || 0) + 1; }); }
+  // Attendance innum start pannala na chart empty dhaan kaattanum.
+  // Students data va attendance maari kaatradhu thappu (Sree, 2026-12-17).
   const labels = [...new Set([...Object.keys(weekCounts), ...Object.keys(monthCounts)])].slice(-8);
   const weeklyData = labels.map(l=>weekCounts[l] || 0), monthlyData = labels.map(l=>monthCounts[l] || 0);
   if(chart) chart.destroy();
