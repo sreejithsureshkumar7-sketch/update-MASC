@@ -75,15 +75,10 @@ async function login(){
   const username = $("loginUsername").value.trim();
   const password = $("loginPassword").value.trim();
 
-  if(role === "admin"){
-    if(username === "adminmasc" && password === "adminmasc@123"){
-      currentUser = { role, username, department:"", year:"" };
-      enterApp();
-      return;
-    }
-    alert("Wrong username or password"); return;
-  }
-
+  // Every role (Admin included) is checked against the Firestore `users`
+  // collection. The admin password used to be hardcoded here in the public
+  // code — removed 2026-12-17 (security fix); the admin account lives in
+  // the users list like every other login, same username/password as before.
   try{
     const snap = await db.collection("users")
       .where("username","==",username)
@@ -93,13 +88,13 @@ async function login(){
     if(snap.empty){ alert("Wrong username or password"); return; }
     const u = snap.docs[0].data();
     currentUser = { role, username, department:u.department || "", year:u.year || "", section:u.section || "" };
-    rememberLogin(role, username, password);
+    if(role !== "admin") rememberLogin(role, username, password);
     enterApp();
   }catch(err){ alert("Login error: " + err.message); console.error(err); }
 }
 
 // Saves username/password for staff/CR/HOD only, so login auto-fills next time.
-// Admin is never saved here (admin login returns early above, before this runs).
+// Admin is never saved here (login() skips rememberLogin for the admin role).
 function rememberLogin(role, username, password){
   localStorage.setItem("lastLogin", JSON.stringify({role, username, password}));
 }

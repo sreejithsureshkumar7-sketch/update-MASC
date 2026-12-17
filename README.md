@@ -328,3 +328,13 @@ rules and logins private, and do not share staff or admin passwords.
   gradient, OFF na grey. Same checkbox inputs underneath, so
   leave/subject logic is unchanged. No plain square checkbox
   is left in the app.
+- **v1.19** — Security fix: the admin password is no longer
+  hardcoded in the public app code. Admin login is now checked
+  against the Firestore users list like every other role (same
+  username/password as before, so nothing changes for the user).
+  The Teacher Leaves page also got a login (server side), so the
+  link alone no longer shows or decides student leaves. No data
+  was changed by this fix. This APK also includes the Day Order
+  timetable feature that went live on the web app on 2026-12-15/16
+  (master timetable, Day Order I-VI view, Day Order setter on the
+  Timetable and Attendance pages, auto subject from the timetable).
